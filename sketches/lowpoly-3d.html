@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>דמויות לואו פולי</title>
+<meta name="claude:search" content="Interactive low-poly 3D football characters in a small stadium, in Hebrew. Six players with sculpted facets, soft contact shading and warm sunlight; drag to rotate, switch pose, move in for a close-up, compare with the first sketch and see all sides. Character select or model sheet for a football game.">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f5ec,#10231a);--ink:light-dark(#14251b,#f1f4e8);--soft:light-dark(#4d5f53,#b4c4b5);--hot:#d8261c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,Arial,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}
+h1{font-size:clamp(24px,4vw,36px);font-weight:900;line-height:1.05}
+h2{font-size:26px;font-weight:900;line-height:1.1;margin-bottom:14px}
+.in{max-width:1160px;margin:auto;padding-inline:max(16px,4vw)}
+#stage{position:relative;background:#a9d8f2;overflow:hidden}
+#view{display:block;width:100%;height:clamp(420px,72vh,720px);cursor:grab;touch-action:pan-y;outline-offset:-4px}
+#view:active{cursor:grabbing}
+#who{position:absolute;top:16px;inset-inline-start:max(16px,4vw);color:#0d2a3a;background:#fff;border-radius:10px;padding:10px 16px 8px;pointer-events:none}
+#who p{font-weight:500;font-size:16px;margin-top:4px}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:#0d2a3a;font-weight:700;text-align:center;padding:20px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-weight:700;color:var(--ink);background:none;border:2px solid var(--ink);border-radius:10px;min-height:44px;padding:6px 16px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,#view:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.ctl{display:flex;flex-wrap:wrap;gap:16px 40px;padding-block:18px 8px}
+.ctl span{display:block;font-size:14px;color:var(--soft);margin-bottom:6px}
+#cast{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding-block:14px 40px}
+#cast button{padding:0 0 8px;overflow:hidden;font-size:14px;line-height:1.2}
+#cast canvas{display:block;width:100%;aspect-ratio:1;background:#8fd0f2;margin-bottom:8px}
+#cast button[aria-pressed=true]{outline:4px solid var(--hot);outline-offset:0}
+.band{background:#f1ead6;color:#14251b;padding-block:34px}
+.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+figure{margin:0;text-align:center;font-weight:500;font-size:15px}
+figure canvas,figure img{display:block;width:100%}
+.four canvas{aspect-ratio:3/5}
+.two canvas,.two img{aspect-ratio:1;object-fit:cover;border-radius:10px;margin-bottom:8px;background:#8fd0f2}
+section.in{padding-block:36px}
+#small{display:block;width:100%;height:120px;border-radius:10px}
+@media(max-width:700px){#cast{grid-template-columns:repeat(3,minmax(0,1fr))}.four{grid-template-columns:repeat(2,minmax(0,1fr))}#view{height:64vh}}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" tabindex="0" role="img" aria-label="דמות תלת־ממדית באצטדיון. גרירה או חיצים לסיבוב"></canvas>
+  <div id="who"><h1 id="name">דמויות לואו פולי</h1><p id="role">גררו כדי לסובב</p></div>
+  <div id="load">בונה את הדמויות…</div>
+</div>
+<main>
+  <div class="in">
+    <div class="ctl">
+      <div><span>תנוחה</span><div class="row" id="poses"></div></div>
+      <div><span>מצלמה</span><div class="row" id="cams"></div></div>
+    </div>
+    <div id="cast"></div>
+  </div>
+  <section class="band"><div class="in"><h2>מכל הכיוונים</h2><div class="four" id="turn"></div></div></section>
+  <section class="in"><h2>הסקיצה הראשונה מול השדרוג</h2>
+    <div class="two"><figure><img src="lowpoly-before.jpg" alt="הסקיצה הראשונה בלואו פולי">קודם</figure><figure><canvas id="after"></canvas>עכשיו</figure></div></section>
+  <section class="in" style="padding-top:0"><h2>בגודל של המשחק</h2><canvas id="small" role="img" aria-label="שש הדמויות על הדשא בגודל שלהן במשחק"></canvas></section>
+</main>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="module">
+let THREE;
+const $ = id => document.getElementById(id);
+try { THREE = await import('three'); }
+catch (e) { $('load').textContent = 'ספריית התלת־ממד לא נטענה. בדקו את החיבור ורעננו.'; throw e; }
+const V = (x, y, z) => new THREE.Vector3(x, y, z), TAU = Math.PI*2, smooth = THREE.MathUtils.smoothstep;
+const rnd = (seed => () => { seed = (seed+0x6d2b79f5)|0; let t = Math.imul(seed^(seed>>>15), 1|seed); t = (t+Math.imul(t^(t>>>7), 61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; })(9);
+
+// ---------- cast: colours, hair styles and accessories come from js/data.js ----------
+const CAST = [
+  { id:'hero',    name:'הכוכב',       role:'חלוץ, מספר 10',        n:10, pose:'kick', skin:'#e3a97f', hair:'#5a3a26', style:'short', shirt:'#ffd400', shorts:'#0a3fb0', trim:'#0a3fb0', boot:'#e0241c', acc:{ wristbands:'#f4f4f4' }, build:1, iris:'#3b6ea8' },
+  { id:'captain', name:'הקפטן',       role:'בלם, מספר 4',          n:4,  pose:'idle', skin:'#8f5a34', hair:'#241a15', style:'bald', beard:true, shirt:'#ffd400', shorts:'#0a3fb0', trim:'#0a3fb0', boot:'#22252c', acc:{ captain:'#e0241c' }, build:1.12, iris:'#4a2c18' },
+  { id:'maker',   name:'הקשר היצירתי', role:'קשר, מספר 8',         n:8,  pose:'run',  skin:'#c0864f', hair:'#2a1d17', style:'afro', shirt:'#ffd400', shorts:'#0a3fb0', trim:'#0a3fb0', boot:'#f4f4f4', acc:{ headband:'#f4f4f4' }, build:.96, iris:'#5a3a1c' },
+  { id:'keeper',  name:'השוער',       role:'שוער, מספר 1',         n:1,  pose:'keeper', skin:'#f2caa4', hair:'#dfb955', style:'ponytail', shirt:'#8fe06a', shorts:'#22314f', trim:'#22314f', boot:'#ff8c1a', acc:{ gloves:'#f4f4f4' }, thermal:true, build:1.04, iris:'#3f8a5a' },
+  { id:'rival',   name:'היריב',       role:'חלוץ היריבה, מספר 9',  n:9,  pose:'celebrate', skin:'#e3a97f', hair:'#c8492c', style:'mohawk', shirt:'#d21f3c', shorts:'#f6f4ee', trim:'#ffffff', boot:'#a9e82f', acc:{ earring:true }, stripes:true, build:1.05, iris:'#4a7f86' },
+  { id:'winger',  name:'הכנף',        role:'כנף היריבה, מספר 11',  n:11, pose:'run',  skin:'#5e3a24', hair:'#231914', style:'dreads', shirt:'#d21f3c', shorts:'#f6f4ee', trim:'#ffffff', boot:'#2fd0e0', acc:{ chain:true }, stripes:true, build:.94, iris:'#3a2415' },
+];
+const POSES = [['idle','עמידה'],['run','ריצה'],['kick','בעיטה'],['celebrate','חגיגה'],['keeper','שוער']];
+
+// ---------- materials ----------
+// a cool sky rim is added on edges that turn away from the camera
+const rimmed = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>',
+  'float rimK = pow(1.0-saturate(dot(normal, normalize(vViewPosition))), 3.0); totalEmissiveRadiance += vec3(.62,.82,1.0)*rimK*(.10+.22*saturate(normal.y+.35));'); }; return m; };
+const MATTE = rimmed(new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.74 }));
+const GLOSS = rimmed(new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.26 }));
+const GOLD = rimmed(new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.24, metalness:.85 }));
+
+// ---------- geometry: everything is lofted from a few hand-set cross-sections ----------
+// ring: { y, w, d, z?, x? } half-width, half-depth and offset. e < 1 squares the section off.
+function loft(rings, n = 8, e = .85, open = false) {
+  const R = rings.map(r => Array.isArray(r) ? { y:r[0], w:r[1], d:r[2], z:r[3]||0, x:r[4]||0 } : r).sort((a, b) => a.y-b.y);
+  const sg = v => Math.sign(v)*Math.pow(Math.abs(v), e), P = [], put = (...v) => v.forEach(q => P.push(q.x, q.y, q.z));
+  const pt = (r, i) => { const a = -Math.PI+TAU*(i%n)/n; return V(r.x+sg(Math.sin(a))*r.w, r.y, r.z+sg(Math.cos(a))*r.d); };
+  for (let j = 0; j < R.length-1; j++) for (let i = 0; i < n; i++) {
+    const a = pt(R[j], i), b = pt(R[j], i+1), c = pt(R[j+1], i+1), d = pt(R[j+1], i);
+    (i+j)%2 ? put(a, b, c, a, c, d) : put(a, b, d, b, c, d);
+  }
+  if (!open) for (const top of [0, 1]) { const r = R[top ? R.length-1 : 0], c = V(r.x, r.y, r.z);
+    for (let i = 0; i < n; i++) top ? put(c, pt(r, i), pt(r, i+1)) : put(c, pt(r, i+1), pt(r, i)); }
+  return raw(P);
+}
+function raw(P) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); return g; }
+// a lock of hair: a four-sided blade that bends once on its way to the tip
+function shard(base, dir, side, len, w, th, bend = V(0, 0, 0)) {
+  const d = dir.clone().normalize(), s = side.clone().addScaledVector(d, -side.dot(d)).normalize(), u = d.clone().cross(s), P = [];
+  const at = (k, W, T) => { const c = base.clone().addScaledVector(d, len*k).addScaledVector(bend, k*k*len); return [[-1,0],[0,-1],[1,0],[0,1]].map(q => c.clone().addScaledVector(s, q[0]*W).addScaledVector(u, q[1]*T)); };
+  const A = at(-.12, w*.8, th*.8), B = at(.45, w, th), tip = base.clone().addScaledVector(d, len).add(bend.clone().multiplyScalar(len)), put = (...v) => v.forEach(q => P.push(q.x, q.y, q.z));
+  for (let i = 0; i < 4; i++) { const k = (i+1)%4; put(A[i], A[k], B[k], A[i], B[k], B[i], B[i], B[k], tip); }
+  return raw(P);
+}
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+// ray against a flat triangle list; far picks the last hit rather than the first
+function cast(o, d, T, far) {
+  let best = far ? -1 : Infinity;
+  for (let i = 0; i < T.length; i += 9) {
+    const ax = T[i], ay = T[i+1], az = T[i+2], e1x = T[i+3]-ax, e1y = T[i+4]-ay, e1z = T[i+5]-az, e2x = T[i+6]-ax, e2y = T[i+7]-ay, e2z = T[i+8]-az;
+    const px = d.y*e2z-d.z*e2y, py = d.z*e2x-d.x*e2z, pz = d.x*e2y-d.y*e2x, det = e1x*px+e1y*py+e1z*pz;
+    if (Math.abs(det) < 1e-12) continue;
+    const tx = o.x-ax, ty = o.y-ay, tz = o.z-az, u = (tx*px+ty*py+tz*pz)/det; if (u < -1e-5 || u > 1.00001) continue;
+    const qx = ty*e1z-tz*e1y, qy = tz*e1x-tx*e1z, qz = tx*e1y-ty*e1x, v = (d.x*qx+d.y*qy+d.z*qz)/det; if (v < -1e-5 || u+v > 1.00001) continue;
+    const t = (e2x*qx+e2y*qy+e2z*qz)/det; if (t > 0 && (far ? t > best : t < best)) best = t;
+  }
+  return best;
+}
+
+// front of the shirt in the left half of the texture, back in the right half
+function shirtTexture(c) {
+  const H = 512, cv = document.createElement('canvas'); cv.width = 1024; cv.height = H; const g = cv.getContext('2d');
+  g.fillStyle = c.shirt; g.fillRect(0, 0, 1024, H);
+  for (const X of [0, 512]) {
+    const mid = X+256;
+    if (c.stripes) { g.fillStyle = c.trim; for (const s of [-1, 1]) for (const k of [96, 180]) g.fillRect(mid+s*k-19, 0, 38, H); }
+    else { g.fillStyle = 'rgba(255,255,255,.20)'; g.beginPath(); g.moveTo(X, 210); g.lineTo(X+512, 60); g.lineTo(X+512, 150); g.lineTo(X, 300); g.fill(); }
+    g.fillStyle = c.trim;                                       // side panels and hem
+    if (!c.stripes) { g.beginPath(); g.moveTo(X, 170); g.lineTo(X+46, 330); g.lineTo(X+34, H); g.lineTo(X, H); g.fill(); g.beginPath(); g.moveTo(X+512, 170); g.lineTo(X+466, 330); g.lineTo(X+478, H); g.lineTo(X+512, H); g.fill(); }
+    g.fillRect(X, H-20, 512, 20);
+    g.font = `900 ${X ? 210 : 104}px Rubik, Arial Black, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'ltr';
+    g.fillText(c.n, mid, X ? 262 : 300);
+    if (X) { g.font = '900 38px Rubik, Arial Black, sans-serif'; g.fillText('STRIKER', mid, 126); }
+  }
+  g.fillStyle = c.trim; g.beginPath(); g.moveTo(336, 142); g.lineTo(384, 142); g.lineTo(384, 178); g.lineTo(360, 204); g.lineTo(336, 178); g.fill();
+  g.fillStyle = c.shirt; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI/2+i*Math.PI/5, r = i%2 ? 6 : 15; g.lineTo(360+Math.cos(a)*r, 168+Math.sin(a)*r); } g.fill();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+// ---------- one character ----------
+function build(c) {
+  const b = c.build, joints = [], faces = [];
+  const joint = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); if (parent) parent.add(g); g.userData.i = joints.length; joints.push(g); return g; };
+  const col = new THREE.Color(), tmp = V(0, 0, 0);
+  // every face gets its own slightly different tone: that is what makes facets read as cut by hand
+  const add = (j, geo, color, { m = MATTE, at, rot, scale, vary = .045, uv } = {}) => {
+    let g = geo.index ? geo.toNonIndexed() : geo;
+    if (scale) g.scale(...scale); if (rot) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot, 'YXZ'))); if (at) g.translate(...at);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i += 3) {
+      const a = V(0,0,0).fromBufferAttribute(p, i), B = V(0,0,0).fromBufferAttribute(p, i+1), C = V(0,0,0).fromBufferAttribute(p, i+2);
+      const nn = B.clone().sub(a).cross(tmp.copy(C).sub(a)); if (nn.lengthSq() < 1e-14) continue; nn.normalize();
+      const k = 1+(rnd()-.5)*2*vary; col.set(color); faces.push({ j, m, v:[a, B, C], n:nn, c:[col.r*k, col.g*k, col.b*k], uv: uv && uv([a, B, C]) });
+    }
+  };
+  const W = r => r.map(q => [q[0], q[1]*b, q[2]*(1+(b-1)*.8), q[3]||0, q[4]||0]);
+
+  const turn = new THREE.Group(), root = joint(null, 0, 0, 0); turn.add(root);
+  const body = joint(root, 0, .80, 0), chest = joint(body, 0, 0, 0), rig = { turn, root, body, chest, leg:[], knee:[], foot:[], arm:[], elbow:[], joints };
+  const cloth = rimmed(new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.8, map:shirtTexture(c) }));
+
+  // shirt: hem, waist, ribs, chest, shoulders, neck
+  const T = W([[-.060,.200,.156],[.02,.186,.138],[.13,.180,.130,.004],[.26,.205,.144,.012],[.38,.226,.150,.014],[.46,.218,.128,.002],[.525,.140,.098,-.008],[.555,.078,.076,-.006]]);
+  const WM = .226*b*1.02, uvOf = v => { const back = v[0].z+v[1].z+v[2].z < .012; return v.map(p => [back ? .75-p.x/(4*WM) : .25+p.x/(4*WM), (p.y+.055)/.61]); };
+  add(chest, loft(T, 12, .80), '#ffffff', { m:cloth, uv:uvOf, vary:.05 });
+  add(chest, loft(W([[.535,.090,.086,-.004],[.572,.078,.076,-.002]]), 10, .9), c.trim);                          // collar
+  add(chest, loft(W([[.50,.060,.060,-.006],[.60,.056,.058,.0],[.68,.058,.062,.004]]), 8), c.skin);               // neck
+  add(body, loft(W([[-.105,.105,.105],[-.055,.172,.128],[.01,.140,.100]]), 12, .8), c.shorts);
+  if (c.acc.chain) { const n = 14; for (let i = 0; i < n; i++) { const a = -1.9+3.8*i/(n-1), x = Math.sin(a)*.098*b, z = Math.cos(a)*.098;
+      add(chest, new THREE.OctahedronGeometry(.0125), '#f7c948', { m:GOLD, at:[x, .555-Math.max(0, Math.cos(a))*.055, z+.012] }); }
+    add(chest, new THREE.CylinderGeometry(.024, .024, .012, 6), '#f7c948', { m:GOLD, rot:[Math.PI/2-.25, 0, 0], at:[0, .478, .142] }); }
+
+  for (const s of [-1, 1]) {
+    // ---- leg
+    const hip = joint(body, s*.092*b, -.03, 0);
+    add(hip, loft(W([[-.40,.050,.052,.004],[-.33,.058,.062,.008],[-.20,.072,.080,.006],[-.02,.080,.088]]), 8), c.skin);
+    add(hip, loft(W([[-.235,.106,.116],[-.12,.102,.112],[-.03,.090,.100],[.02,.058,.060]]), 8, .82), c.shorts, { vary:.06 });
+    add(hip, loft(W([[-.252,.108,.118],[-.232,.108,.118]]), 8, .82), c.trim === '#ffffff' ? c.shirt : c.trim === c.shorts ? c.shirt : c.trim);
+    const knee = joint(hip, 0, -.36, 0), sockC = c.stripes ? c.shirt : c.shorts;
+    add(knee, loft(W([[-.10,.050,.054,-.004],[-.02,.052,.056,.008],[.03,.050,.052,.010]]), 8), c.skin);
+    add(knee, loft(W([[-.335,.040,.044,-.002],[-.25,.047,.052,-.006],[-.155,.062,.074,-.018],[-.085,.059,.066,-.010]]), 8, .88), sockC, { vary:.06 });
+    add(knee, loft(W([[-.108,.0655,.0735,-.012],[-.068,.062,.069,-.008]]), 8, .88), c.stripes ? c.trim : c.shirt);
+    add(knee, loft([[-.30,.024,.010,.044],[-.20,.034,.012,.050],[-.14,.026,.010,.052]], 6), sockC, { vary:.08 });     // shin pad under the sock
+    // ---- boot, lofted from heel to toe
+    const ankle = joint(knee, 0, -.34, 0); rig.leg.push(hip); rig.knee.push(knee); rig.foot.push(ankle);
+    const lay = { rot:[Math.PI/2, 0, 0], scale:[b, 1, 1] };
+    add(ankle, loft([[-.066,.026,.026,.036],[-.050,.040,.050,.018],[.0,.043,.056,.012],[.045,.046,.044,.026],[.105,.050,.030,.042],[.150,.041,.022,.050],[.174,.020,.013,.058]], 8, .78), c.boot, { ...lay, m:GLOSS, vary:.07 });
+    add(ankle, loft([[-.072,.028,.010,.072],[-.045,.044,.011,.072],[.045,.048,.011,.072],[.108,.054,.011,.072],[.155,.044,.010,.071],[.182,.020,.008,.069]], 8, .78), c.boot === '#22252c' ? '#f4f4f4' : '#24272e', lay);
+    add(ankle, loft([[.022,.046,.050],[.044,.044,.049]], 8), c.boot === '#22252c' ? '#f4f4f4' : '#24272e');
+    for (const [x, z] of [[-.028,.105],[.028,.105],[-.03,.05],[.03,.05],[-.024,-.04],[.024,-.04]]) add(ankle, new THREE.ConeGeometry(.010, .018, 4), '#d9dde2', { rot:[Math.PI, 0, 0], at:[x*b, -.090, z] });
+    for (let k = 0; k < 3; k++) add(ankle, box(.044, .008, .012), c.boot === '#f4f4f4' ? '#24272e' : '#ffffff', { rot:[.62, 0, 0], at:[0, .034-k*.0125, .030+k*.022] });
+    for (const q of [-1, 1]) add(ankle, box(.006, .012, .060), c.boot === '#f4f4f4' ? c.trim : '#ffffff', { rot:[-.62, 0, 0], at:[q*.0455*b, -.024, .030] });   // side flash
+
+    // ---- arm
+    const sho = joint(chest, s*.232*b, .455, -.002), el = joint(sho, 0, -.27, 0), long = c.thermal ? c.shirt : c.skin; rig.arm.push(sho); rig.elbow.push(el);
+    add(sho, loft(W([[-.29,.038,.042],[-.20,.047,.050,.004],[-.08,.052,.056]]), 8), long);
+    add(sho, loft(W([[-.158,.078,.080],[-.075,.077,.082],[.0,.068,.078,0,-s*.004],[.045,.036,.050,0,-s*.020]]), 8, .85), c.shirt, { vary:.055 });
+    add(sho, loft(W([[-.172,.080,.082],[-.150,.080,.082]]), 8, .85), c.trim);
+    if (c.acc.captain && s === 1) { add(sho, loft(W([[-.128,.082,.086],[-.070,.081,.086]]), 8, .85), c.acc.captain); add(sho, box(.008, .034, .030), '#ffffff', { at:[.083*b, -.099, 0] }); }
+    add(el, loft(W([[-.235,.027,.025],[-.15,.037,.034],[-.055,.049,.046,.002],[.02,.040,.043]]), 8), long);
+    if (c.acc.wristbands) add(el, loft(W([[-.215,.036,.033],[-.165,.042,.038]]), 8), c.acc.wristbands);
+    const G = c.acc.gloves, h = G ? 1.42 : 1.08, hc = G || c.skin, hand = joint(el, 0, -.235, 0); hand.rotation.z = -s*.06;
+    if (G) add(el, loft(W([[-.245,.046,.043],[-.185,.044,.041]]), 8), c.trim);
+    add(hand, loft([[-.082*h,.017*h,.040*h],[-.045*h,.021*h,.041*h],[.004,.019*h,.027*h]], 8, .75), hc);
+    for (let f = 0; f < 4; f++) { const z = (1.5-f)*.0205*h, L = [.044,.052,.049,.037][f]*h;            // fingers curl toward the palm
+      add(hand, loft([[-L*.55,.0105*h,.0098*h],[.004,.0115*h,.0102*h]], 5), hc, { rot:[0, 0, -s*.18], at:[0, -.082*h, z] });
+      add(hand, loft([[-L*.55,.0075*h,.0075*h],[.004,.0105*h,.0098*h]], 5), hc, { rot:[0, 0, -s*.62], at:[-s*L*.10, -.082*h-L*.53, z] }); }
+    add(hand, loft([[-.046*h,.009*h,.010*h],[-.02*h,.0125*h,.013*h],[.006,.013*h,.014*h]], 5), hc, { rot:[-.62, 0, -s*.25], at:[-s*.004, -.026*h, .032*h] });
+    if (G) add(hand, box(.010, .050, .062), c.shirt, { at:[s*.030, -.050*h, 0] });
+  }
+
+  // ---- head: chin, jaw, cheeks, temples, crown
+  const hd = joint(chest, 0, .815, .012); rig.head = hd; hd.scale.setScalar(1.17);
+  const skullG = loft([[-.205,.040,.034,.088],[-.188,.070,.066,.066],[-.135,.106,.118,.034],[-.065,.134,.152,.012],[.005,.145,.166,.003],[.075,.150,.172,-.004],[.140,.140,.162,-.010],[.192,.102,.122,-.014],[.218,.042,.052,-.016]], 12, .88);
+  add(hd, skullG, c.skin, { vary:.03 });
+  const ST = skullG.attributes.position.array, O = V(0, .02, -.005);
+  const face = (x, y) => 1-cast(V(x, y, 1), V(0, 0, -1), ST);                       // depth of the face at (x, y)
+  const skull = (v, k = 1) => { const d = v.clone().normalize(); return d.multiplyScalar(cast(O, d, ST, true)*k).add(O); };
+  const dir = (yaw, p) => V(Math.sin(yaw)*Math.cos(p), Math.sin(p), Math.cos(yaw)*Math.cos(p));
+  // a flat polygon laid onto the face with a little thickness
+  const decal = (pts, th, color, o = {}, j = hd) => { const P = [], cx = pts.reduce((a, p) => a+p[0], 0)/pts.length, cy = pts.reduce((a, p) => a+p[1], 0)/pts.length, F = (x, y, t) => [x, y, face(x, y)+t], n = pts.length;
+    for (let i = 0; i < n; i++) { const A = pts[i], B = pts[(i+1)%n]; P.push(...F(cx, cy, th), ...F(...A, th), ...F(...B, th), ...F(...A, -.004), ...F(...B, -.004), ...F(...B, th), ...F(...A, -.004), ...F(...B, th), ...F(...A, th)); }
+    add(j, raw(P), color, { vary:.0, ...o }); };
+  const gon = (cx, cy, rx, ry, n, a0 = 0) => Array.from({ length:n }, (_, i) => [cx+Math.cos(a0+i/n*TAU)*rx, cy+Math.sin(a0+i/n*TAU)*ry]);
+  const lids = joint(hd, 0, 0, 0); lids.visible = false; rig.lids = lids;
+  const browC = c.style === 'bald' ? c.hair : '#'+new THREE.Color(c.hair).multiplyScalar(.72).getHexString();
+  const skinLow = '#'+new THREE.Color(c.skin).multiplyScalar(.72).getHexString();
+  for (const s of [-1, 1]) {
+    const ex = s*.060, ey = .012, m = (p) => s > 0 ? p : p.map(q => [2*ex-q[0], q[1]]).reverse();
+    decal(gon(ex, ey+.002, .036, .028, 8, Math.PI/8), .0035, skinLow);                                   // socket shade
+    decal(gon(ex, ey, .031, .0225, 8, Math.PI/8), .0065, '#fdfbf4');
+    decal(gon(ex-s*.003, ey-.001, .0165, .0190, 8, Math.PI/8), .0090, c.iris, { m:GLOSS });
+    decal(gon(ex-s*.003, ey-.001, .0088, .0110, 6), .0105, '#14100e', { m:GLOSS });
+    decal(gon(ex+.004, ey+.008, .0050, .0050, 4), .0125, '#ffffff');
+    decal(m([[ex-.033, ey+.012], [ex+.030, ey+.014], [ex+.036, ey+.008], [ex+.026, ey+.024], [ex-.004, ey+.030], [ex-.026, ey+.023]]), .0125, skinLow);   // upper lid
+    decal(m([[ex-.036, ey+.040], [ex+.020, ey+.050], [ex+.044, ey+.036], [ex+.022, ey+.066], [ex-.030, ey+.058]]), .0155, browC, { vary:.05 });
+    decal(gon(ex, ey, .034, .026, 8, Math.PI/8), .0150, c.skin, {}, lids);
+    // ear
+    add(hd, loft([[-.036,.010,.014,.004],[-.012,.017,.026,-.002],[.022,.018,.032,-.006],[.040,.010,.020,-.008]], 6), c.skin, { rot:[.12, s*.35, -s*.10], at:[s*.150, -.004, -.014] });
+    add(hd, loft([[-.014,.006,.010],[.018,.006,.016]], 5), skinLow, { rot:[0, s*.35, 0], at:[s*.164, 0, -.008] });
+  }
+  { // nose: a wedge with a flat bridge and a lifted tip
+    const z = y => face(0, y), bw = .011, P = [], a = [-bw, .040, z(.04)-.004], A = [bw, .040, z(.04)-.004], t = [-.013, -.040, z(-.04)+.034], TT = [.013, -.040, z(-.04)+.034], w = [-.031, -.058, z(-.058)-.002], WW = [.031, -.058, z(-.058)-.002], u = [0, -.066, z(-.066)+.008];
+    for (const f of [[a, t, TT], [a, TT, A], [a, w, t], [A, TT, WW], [t, w, u], [TT, u, WW], [t, u, TT]]) P.push(...f.flat());
+    add(hd, raw(P), c.skin, { vary:.035 });
+  }
+  const my = -.108;                                                                                       // mouth: an open grin
+  decal([[-.044, my+.012], [-.024, my-.012], [0, my-.019], [.024, my-.012], [.044, my+.012], [0, my+.004]], .0050, '#7d2f28');
+  decal([[-.034, my+.0075], [-.022, my-.004], [0, my-.008], [.022, my-.004], [.034, my+.0075], [0, my+.002]], .0072, '#fffdf6');
+
+  // ---- hair
+  const shell = (fn, det) => { const g = new THREE.IcosahedronGeometry(1, det), p = g.attributes.position, seen = new Map();
+    for (let i = 0; i < p.count; i++) { const v = V(0,0,0).fromBufferAttribute(p, i), key = v.toArray().map(q => q.toFixed(4)).join(); if (!seen.has(key)) seen.set(key, fn(v.normalize())); const q = seen.get(key); p.setXYZ(i, q.x, q.y, q.z); } return g; };
+  const rise = (d, k) => .90+(k-.90)*smooth(d, -.06, .10), lineY = v => { const f = (v.z+1)/2; return -.40+f*f*.96-Math.abs(v.x)*.12*f; };
+  const hairO = { vary:.13 }, hc = c.hair, up = V(0, 1, 0);
+  const lock = (yaw, p, len, w, d, bend) => { const q = skull(dir(yaw, p), .99); add(hd, shard(q, d, V(Math.cos(yaw), 0, -Math.sin(yaw)), len, w, w*.42, bend), hc, hairO); };
+  if (c.style === 'short') {
+    add(hd, shell(v => skull(v, rise(v.y-lineY(v), 1.09+Math.max(0, v.y)*.05)), 3), hc, hairO);
+    for (let r = 0; r < 4; r++) for (let i = 0; i < 6-r%2; i++) { const yaw = (i-(5-r%2)/2)*(.36+r*.10), p = .70+r*.24, l = .125-r*.013+rnd()*.02;
+      lock(yaw, p, l, .040, dir(yaw*.8, .72).add(V(-.18, .55, r*.05-.02)), V(-.22, .10, -.55)); }
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) lock(s*(1.05+i*.40), .56-i*.07, .10, .038, V(s*.22, .30, -1), V(-s*.10, -.45, 0));
+  } else if (c.style === 'afro') {
+    add(hd, shell(v => { const n = 1+(rnd()-.5)*.12, k = .9+(.62*n)*smooth(v.y-lineY(v), -.08, .20), q = skull(v, k); q.y += .018; return q; }, 3), hc, { vary:.22 });
+  } else if (c.style === 'mohawk') {
+    add(hd, shell(v => skull(v, rise(v.y-lineY(v), 1.022)), 3), '#'+new THREE.Color(c.skin).lerp(new THREE.Color(c.hair), .38).getHexString(), { vary:.05 });
+    for (let i = 0; i < 11; i++) { const a = .66+i*.215, q = skull(V(0, Math.sin(a), Math.cos(a)), .98), L = .155-.0042*(i-4)*(i-4);
+      for (const s of [-1, 1]) add(hd, shard(q.clone().add(V(s*.013, 0, 0)), V(s*.10, Math.sin(a)+.25, Math.cos(a)), V(0, -Math.cos(a), Math.sin(a)), L+rnd()*.02, .036, .017, V(0, 0, -.30)), hc, hairO); }
+  } else if (c.style === 'ponytail') {
+    add(hd, shell(v => skull(v, rise(v.y-lineY(v), 1.075)), 3), hc, hairO);
+    for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) lock(s*(.10+i*.24), .82-i*.05, .15, .040, V(s*.62, .05-i*.10, .30-i*.22), V(s*.05, -.65, -.25)); lock(s*1.12, .34, .13, .017, V(s*.10, -1, .16), V(-s*.12, 0, 0)); }
+    const tail = joint(hd, 0, .115, -.165); rig.tail = tail;
+    add(tail, loft([[-.018,.040,.036],[.018,.040,.036]], 7), c.trim, { rot:[1.1, 0, 0] });
+    add(tail, loft([[-.30,.006,.006,-.020],[-.23,.034,.026,-.050],[-.13,.052,.040,-.070],[-.04,.046,.036,-.055],[.025,.022,.022,-.012]], 6), hc, hairO);
+    add(tail, shard(V(.02, -.16, -.075), V(.35, -1, -.1), V(1, 0, 0), .11, .022, .012), hc, hairO);
+  } else if (c.style === 'dreads') {
+    add(hd, shell(v => skull(v, rise(v.y-lineY(v), 1.09)), 3), hc, hairO); rig.locks = [];
+    const beads = ['#f7c948', '#d21f3c', '#f4f4f4'];
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 10; i++) { const yaw = 1.02+(i+(r%2)*.5)/10*(TAU-2.04); if (yaw > TAU-1.0) continue;
+      const q = skull(dir(yaw, .62-r*.34), 1.05), g = joint(hd, q.x, q.y, q.z), L = .255-r*.030+rnd()*.03;
+      add(g, loft([[-L,.009,.009],[-L*.72,.017,.017],[-L*.45,.0145,.0145],[-L*.2,.019,.019],[.014,.015,.015]], 5), hc, { vary:.18 });
+      if (rnd() < .42) add(g, loft([[-L*.80,.0215,.0215],[-L*.68,.0215,.0215]], 5), beads[(rnd()*3)|0]);
+      g.rotation.set(-Math.cos(yaw)*(.30-r*.08), 0, Math.sin(yaw)*(.30-r*.08)); rig.locks.push(g); }
+  }
+  if (c.beard) {
+    add(hd, shell(v => skull(v, rise(Math.min(v.z+.12, -.36+Math.abs(v.x)*.42-Math.max(0, .30-Math.abs(v.x))*.42-v.y), 1.065)), 3), c.hair, { vary:.16 });
+    decal([[-.050, my+.012], [-.026, my+.030], [0, my+.024], [.026, my+.030], [.050, my+.012], [.020, my+.017], [-.020, my+.017]], .0105, c.hair);
+  }
+  if (c.acc.headband) add(hd, loft([[-.021,.156,.179,-.003],[.0,.161,.184,-.003],[.021,.156,.178,-.005]], 12, .88), c.acc.headband, { vary:.03, rot:[-.10, 0, 0], at:[0, .098, 0] });
+  if (c.acc.earring) add(hd, new THREE.OctahedronGeometry(.013), '#eef3f8', { m:GOLD, at:[-.166, -.050, -.004] });
+
+  bake(faces, rig); root.updateMatrixWorld(true); return rig;
+}
+
+// ---------- contact shading, baked per corner ----------
+// Rays from every corner of every face in the standing pose. Where they meet another part
+// nearby (under the chin, inside a sleeve, below the hair) the colour deepens toward a warm shadow.
+const RAYS = Array.from({ length:18 }, (_, i) => { const u = (i+.5)/18, r = Math.sqrt(u), a = i*2.39996; return [r*Math.cos(a), r*Math.sin(a), Math.sqrt(1-u)]; });
+function bake(faces, rig) {
+  pose(rig, 'idle', 0); rig.turn.updateMatrixWorld(true);
+  const nm = new THREE.Matrix3(), FAR = .20, CELL = .1, grid = new Map(), key = (x, y, z) => (x+64)*16384+(y+64)*128+(z+64);
+  for (const f of faces) { f.w = f.v.map(p => p.clone().applyMatrix4(f.j.matrixWorld)); f.wn = f.n.clone().applyMatrix3(nm.getNormalMatrix(f.j.matrixWorld)).normalize(); f.o = f.w[0].clone().add(f.w[1]).add(f.w[2]).divideScalar(3);
+    const k = key(...f.o.toArray().map(q => Math.floor(q/CELL))); if (f.j !== rig.lids) (grid.get(k) || grid.set(k, []).get(k)).push(f); }
+  const t = V(0,0,0), u = V(0,0,0), o = V(0,0,0), d = V(0,0,0);
+  for (const f of faces) {
+    f.ao = [1, 1, 1]; if (f.j === rig.lids) continue;
+    const [cx, cy, cz] = f.o.toArray().map(q => Math.floor(q/CELL)), T = [];
+    for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) for (let z = -2; z <= 2; z++) for (const q of grid.get(key(cx+x, cy+y, cz+z)) || []) {
+      if (q === f || f.wn.dot(t.copy(q.w[0]).sub(f.o)) < 1e-4 && f.wn.dot(t.copy(q.w[1]).sub(f.o)) < 1e-4 && f.wn.dot(t.copy(q.w[2]).sub(f.o)) < 1e-4) continue;
+      T.push(q); }
+    if (!T.length) continue;
+    t.set(Math.abs(f.wn.x) > .8 ? 0 : 1, Math.abs(f.wn.x) > .8 ? 1 : 0, 0).cross(f.wn).normalize(); u.copy(f.wn).cross(t);
+    for (let i = 0; i < 3; i++) {
+      o.copy(f.w[i]).lerp(f.o, .12).addScaledVector(f.wn, .0025); let occ = 0;
+      for (const r of RAYS) { d.set(0, 0, 0).addScaledVector(t, r[0]).addScaledVector(u, r[1]).addScaledVector(f.wn, r[2]); let best = FAR;
+        for (const q of T) { const dn = d.dot(q.wn); if (dn > -.02) continue;                        // only surfaces that face the ray block it
+          const h = ((q.w[0].x-o.x)*q.wn.x+(q.w[0].y-o.y)*q.wn.y+(q.w[0].z-o.z)*q.wn.z)/dn; if (h <= 0 || h >= best) continue;
+          const px = o.x+d.x*h, py = o.y+d.y*h, pz = o.z+d.z*h; let ok = true;
+          for (let e = 0; e < 3 && ok; e++) { const A = q.w[e], B = q.w[(e+1)%3], ex = B.x-A.x, ey = B.y-A.y, ez = B.z-A.z, vx = px-A.x, vy = py-A.y, vz = pz-A.z;
+            ok = (ey*vz-ez*vy)*q.wn.x+(ez*vx-ex*vz)*q.wn.y+(ex*vy-ey*vx)*q.wn.z >= -1e-7; }
+          if (ok) best = h; }
+        occ += 1-best/FAR; }
+      f.ao[i] = 1-Math.min(1, occ/RAYS.length*1.35);
+    }
+  }
+  // one mesh per joint and material
+  const groups = new Map();
+  for (const f of faces) { const k = f.j.userData.i+'|'+f.m.id; if (!groups.has(k)) groups.set(k, { j:f.j, m:f.m, P:[], N:[], C:[], U:[] }); const g = groups.get(k);
+    for (let i = 0; i < 3; i++) { const a = f.ao[i]; g.P.push(...f.v[i].toArray()); g.N.push(f.n.x, f.n.y, f.n.z); g.C.push(f.c[0]*(.30+.70*a), f.c[1]*(.22+.78*a), f.c[2]*(.24+.76*a)); g.U.push(...(f.uv ? f.uv[i] : [0, 0])); } }
+  for (const g of groups.values()) { const q = new THREE.BufferGeometry(); for (const [n, a, s] of [['position', g.P, 3], ['normal', g.N, 3], ['color', g.C, 3], ['uv', g.U, 2]]) q.setAttribute(n, new THREE.Float32BufferAttribute(a, s));
+    const o = new THREE.Mesh(q, g.m); o.castShadow = o.receiveShadow = true; g.j.add(o); }
+  rig.tris = faces.length; // kept for a quick budget check
+}
+
+// ---------- poses: [left, right]; forward is a negative x rotation ----------
+const ease = k => { k = Math.min(1, Math.max(0, k)); return k*k*(3-2*k); };
+function pose(rig, name, t) {
+  const { body, chest, leg, knee, foot, arm, elbow, head, root } = rig, out = .20;
+  let jump = 0, ball = { x:.30, y:.11, z:.26 }; const set = (o, x = 0, y = 0, z = 0) => o.rotation.set(x, y, z);
+  set(body); set(chest); set(head);
+  for (const i of [0, 1]) { const s = i ? 1 : -1;
+    if (name === 'run') { const p = t*8.5+(i ? Math.PI : 0), w = Math.sin(p);
+      set(leg[i], -w*.88-.12, 0, s*.02); set(knee[i], .32+Math.max(0, Math.cos(p+.5+Math.PI))*1.35); set(foot[i], w < 0 ? .38 : -.1); set(arm[i], w*.98, 0, s*out*.9); set(elbow[i], -1.45, 0, -s*.18); }
+    else if (name === 'celebrate') { const q = Math.sin(t*6); set(leg[i], i ? -.62 : .1, 0, s*.14); set(knee[i], i ? 1.1 : .15); set(foot[i], .2); set(arm[i], -.15, 0, s*(2.5+q*.1)); set(elbow[i], 0, 0, s*.38); }
+    else if (name === 'keeper') { set(leg[i], -.62, 0, s*.38); set(knee[i], .92); set(foot[i], -.30, 0, -s*.3); set(arm[i], -.75, 0, s*(1.02+Math.sin(t*3)*.05)); set(elbow[i], -.72, 0, s*.1); }
+    else { set(leg[i], i ? -.03 : .02, i ? .12 : -.10, s*.085); set(knee[i], .05); set(foot[i], -.03, 0, -s*.085); set(arm[i], -.06+Math.sin(t*1.8)*.03, 0, s*out); set(elbow[i], -.34); }
+  }
+  if (name === 'idle') { chest.rotation.x = Math.sin(t*1.8)*.012; head.rotation.set(.02, Math.sin(t*.7)*.10, 0); }
+  if (name === 'run') { chest.rotation.set(.18, Math.sin(t*8.5)*.18, 0); head.rotation.set(-.12, -Math.sin(t*8.5)*.14, 0); jump = Math.abs(Math.cos(t*8.5))*.05; ball = { x:.08, y:.11, z:.66+Math.sin(t*4)*.08, spin:t*8 }; }
+  if (name === 'celebrate') { jump = Math.max(0, Math.sin(t*6))*.17; head.rotation.x = -.20; }
+  if (name === 'keeper') { chest.rotation.x = .30; head.rotation.x = -.26; ball = { x:0, y:.11, z:.95 }; }
+  if (name === 'kick') {
+    const k = (t%1.9)/1.9, back = ease(k/.26), hit = ease((k-.26)/.14), rest = ease((k-.55)/.35), q = (-back+2.1*hit)*(1-rest);
+    set(leg[1], q > 0 ? -q*1.15 : -q*.95, 0, .10); set(knee[1], q > 0 ? .25*(1-q) : .2-q*1.25); set(foot[1], .55*(1-rest)); set(leg[0], -.18*(1-rest), 0, -.06); set(knee[0], .32*(1-rest)); set(foot[0], -.14*(1-rest));
+    set(arm[0], -q*.7, 0, -(out+.75*(1-rest))); set(elbow[0], -.4); set(arm[1], q*.6, 0, out+.45*(1-rest)); set(elbow[1], -.5); chest.rotation.set(q > 0 ? .16*q : -.05, -q*.30, 0); head.rotation.x = .14*(1-rest);
+    const fly = Math.max(0, (k-.36)/.34); ball = { x:.16-fly*.2, y:.11+Math.sin(Math.min(1, fly)*Math.PI*.55)*1.1, z:.52+fly*5, spin:-fly*20, hide:fly > 1 };
+  }
+  if (rig.tail) rig.tail.rotation.set(Math.sin(t*(name === 'run' ? 8.5 : 2))*.12+(name === 'run' ? .55 : .06), 0, Math.sin(t*2.2)*.08);
+  if (rig.lids) rig.lids.visible = t%3.7 > 3.58;
+  return Object.assign(ball, { jump });
+}
+// change of pose eases over from the last frame, then the lower boot is set on the grass
+const POSED = r => [r.body, r.chest, r.head, ...r.leg, ...r.knee, ...r.foot, ...r.arm, ...r.elbow];
+const tv = V(0,0,0);
+function settle(rig, jump, from, k) {
+  if (from && k < 1) POSED(rig).forEach((o, i) => { const q = o.quaternion.clone(); o.quaternion.copy(from[i]).slerp(q, ease(k)); });
+  rig.root.position.y = 0; rig.root.updateMatrixWorld(true);
+  rig.root.position.y = .096-Math.min(...rig.foot.map(f => f.getWorldPosition(tv).y))+jump;
+}
+
+// ---------- light ----------
+const scene = new THREE.Scene(), world = new THREE.Group(); scene.add(world);
+const sun = new THREE.DirectionalLight('#ffe9c4', 3.1); sun.position.set(-2.6, 4.4, 3.6); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left:-1.7, right:2.1, top:2.3, bottom:-1.7, near:1, far:12 }); sun.shadow.radius = 4; sun.shadow.bias = -.0004; sun.shadow.normalBias = .010; scene.add(sun);
+const back = new THREE.DirectionalLight('#a9dcff', 1.5); back.position.set(3, 2.6, -3.4); scene.add(back);
+function environment(renderer) {                 // soft light from all around: blue sky, warm sun side, bounce off the grass
+  const s = new THREE.Scene(), g = new THREE.SphereGeometry(10, 32, 24), p = g.attributes.position, c = [], a = new THREE.Color(), top = new THREE.Color('#79bdf0'), mid = new THREE.Color('#fbf3e2'), low = new THREE.Color('#a8ad78');
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i)/10; a.copy(mid).lerp(y > 0 ? top : low, Math.min(1, Math.abs(y)*1.8)); c.push(a.r, a.g, a.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.BackSide })));
+  const lamp = (x, y, z, w, h, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color:new THREE.Color(k, k*.95, k*.85), side:THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
+  lamp(-5, 5, 5, 4, 4, 5); lamp(6, 3, -5, 2, 5, 3);
+  const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(s, .03).texture; pm.dispose(); return t;
+}
+
+// ---------- the ground, goal and stadium ----------
+const flat = (o = {}) => new THREE.MeshStandardMaterial({ roughness:.95, flatShading:true, ...o });
+const ringG = new THREE.Group(); scene.add(ringG);
+{
+  const g = new THREE.PlaneGeometry(44, 40, 88, 80).toNonIndexed().rotateX(-Math.PI/2).translate(0, 0, -8), p = g.attributes.position, c = [], A = new THREE.Color('#57b32c'), B = new THREE.Color('#46a024'), k = new THREE.Color();
+  for (let i = 0; i < p.count; i += 3) { const z = (p.getZ(i)+p.getZ(i+1)+p.getZ(i+2))/3; k.copy(Math.floor((z+40)/1.5)%2 ? A : B).multiplyScalar(.95+rnd()*.10); for (let j = 0; j < 3; j++) c.push(k.r, k.g, k.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); const m = new THREE.Mesh(g, flat({ vertexColors:true })); m.receiveShadow = true; world.add(m);
+  // blades of grass, thicker near the player
+  const N = 2600, blade = new THREE.ConeGeometry(.010, .060, 3).translate(0, .026, 0), im = new THREE.InstancedMesh(blade, flat({ color:'#ffffff' }), N), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  for (let i = 0; i < N; i++) { const r = .25+Math.pow(rnd(), .7)*4.2, a = rnd()*TAU, h = .6+rnd()*.9; e.set((rnd()-.5)*.7, rnd()*TAU, (rnd()-.5)*.7); M.compose(V(Math.cos(a)*r, 0, Math.sin(a)*r), q.setFromEuler(e), V(1, h, 1)); im.setMatrixAt(i, M); im.setColorAt(i, k.set(rnd() < .5 ? '#63bf33' : '#3f9620').multiplyScalar(.9+rnd()*.25)); }
+  im.receiveShadow = true; world.add(im);
+  const white = flat({ color:'#ffffff' }), lineM = (x, z, w, d) => { const o = new THREE.Mesh(box(w, .012, d), white); o.position.set(x, .002, z); o.receiveShadow = true; world.add(o); };
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.30, 1.39, 40), white); ring.rotation.x = -Math.PI/2; ring.position.y = .008; ring.receiveShadow = true; ringG.add(ring);
+  lineM(0, -9, 44, .12); lineM(0, -5.2, 9.2, .10); lineM(-4.6, -7.1, .10, 3.8); lineM(4.6, -7.1, .10, 3.8);
+  // goal
+  const post = flat({ color:'#ffffff', roughness:.4 }), bar = (x, y, z, w, h, d) => { const o = new THREE.Mesh(box(w, h, d), post); o.position.set(x, y, z); world.add(o); };
+  bar(-2.9, 1.0, -9, .12, 2.0, .12); bar(2.9, 1.0, -9, .12, 2.0, .12); bar(0, 2.0, -9, 5.92, .12, .12);
+  const net = []; for (let x = -2.9; x <= 2.91; x += .29) net.push(x, 2, -9, x, 2, -9.9, x, 2, -9.9, x, 0, -10.6); for (let y = 0; y <= 2; y += .25) net.push(-2.9, y, -10.6+y*.35, 2.9, y, -10.6+y*.35, -2.9, y, -9, -2.9, y, -10.6+y*.35, 2.9, y, -9, 2.9, y, -10.6+y*.35);
+  world.add(new THREE.LineSegments(raw(net), new THREE.LineBasicMaterial({ color:'#ffffff', transparent:true, opacity:.55 })));
+  // boards
+  const ad = (txt, bg) => { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96; const x = cv.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, 512, 96); x.fillStyle = '#fff'; x.font = 'italic 900 62px Rubik, Arial Black, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'ltr'; x.fillText(txt, 256, 52); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return flat({ map:t }); };
+  const ads = [ad('STAR STRIKER', '#c8161d'), ad('MATCHDAY', '#1d3fb8')]; for (let i = -4; i <= 4; i++) { const o = new THREE.Mesh(box(4.3, .8, .15), ads[(i+4)%2]); o.position.set(i*4.35, .42, -12.4); world.add(o); }
+  // stands and crowd
+  const step = flat({ color:'#7c8794' }), rows = 11, crowd = [];
+  for (let r = 0; r < rows; r++) { const o = new THREE.Mesh(box(46, .5, .9), step); o.position.set(0, .75+r*.5, -13.6-r*.85); world.add(o); for (let x = -22; x < 22; x += .52) if (rnd() > .10) crowd.push([x+(rnd()-.5)*.14, 1.0+r*.5, -13.5-r*.85]); }
+  const kit = ['#ffd400', '#ffd400', '#0a3fb0', '#ffffff', '#d21f3c', '#d21f3c', '#e8edf2'], skins = ['#f2caa4', '#e3a97f', '#c0864f', '#8f5a34', '#5e3a24'];
+  const tor = new THREE.InstancedMesh(loft([[0,.13,.09],[.24,.17,.11],[.36,.07,.07]], 6), flat(), crowd.length), hed = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.115, 0), flat(), crowd.length);
+  crowd.forEach((p, i) => { const s = .92+rnd()*.2; M.compose(V(...p), q.identity(), V(s, s, s)); tor.setMatrixAt(i, M); tor.setColorAt(i, k.set(kit[(rnd()*kit.length)|0])); M.compose(V(p[0], p[1]+.47*s, p[2]), q.setFromEuler(e.set(rnd(), rnd()*3, 0)), V(s, s, s)); hed.setMatrixAt(i, M); hed.setColorAt(i, k.set(skins[(rnd()*5)|0])); });
+  world.add(tor, hed); world.userData.crowd = [tor, hed, crowd];
+  const roof = new THREE.Mesh(box(48, .35, 6), flat({ color:'#f3f5f7' })); roof.position.set(0, 9.3, -21); roof.rotation.x = .10; world.add(roof);
+  for (let x = -21; x <= 21; x += 7) { const o = new THREE.Mesh(box(.3, 9, .3), flat({ color:'#c8161d' })); o.position.set(x, 4.8, -23); world.add(o); }
+  // sky and clouds
+  const sg = new THREE.SphereGeometry(70, 24, 16), sp = sg.attributes.position, sc = [], t0 = new THREE.Color('#3f9fe6'), t1 = new THREE.Color('#d6effb');
+  for (let i = 0; i < sp.count; i++) { k.copy(t1).lerp(t0, smooth(sp.getY(i)/70, .02, .55)); sc.push(k.r, k.g, k.b); } sg.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
+  world.add(new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.BackSide, fog:false, toneMapped:false })));
+  const cl = flat({ color:'#ffffff', fog:false, emissive:'#9db9cc', emissiveIntensity:.35 }); for (const [x, y, z, s] of [[-15, 15.5, -46, 1.5], [13, 17.5, -50, 1.9], [27, 13, -46, 1.2], [-31, 18, -50, 1.7]]) for (const [a, b, r] of [[0, 0, 1.5], [1.7, -.25, 1.1], [-1.6, -.3, 1.0], [.6, .6, 1.0]]) { const o = new THREE.Mesh(new THREE.IcosahedronGeometry(r*s, 1), cl); o.position.set(x+a*s, y+b*s, z); o.scale.y = .62; world.add(o); }
+  scene.fog = new THREE.Fog('#cfe9f6', 10, 42);
+}
+// the ball: an icosahedral football whose seams are its facets
+const football = new THREE.Group();
+{ const g = new THREE.IcosahedronGeometry(.112, 2), p = g.attributes.position, c = [], ip = new THREE.IcosahedronGeometry(1, 0).attributes.position;
+  for (let i = 0; i < p.count; i += 3) { const m = V((p.getX(i)+p.getX(i+1)+p.getX(i+2)), (p.getY(i)+p.getY(i+1)+p.getY(i+2)), (p.getZ(i)+p.getZ(i+1)+p.getZ(i+2))).normalize(); let d = 0; for (let j = 0; j < ip.count; j++) d = Math.max(d, m.dot(V(0,0,0).fromBufferAttribute(ip, j))); const k = d > .955 ? .02 : .86+rnd()*.12; for (let j = 0; j < 3; j++) c.push(k, k, k*1.02); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, flat({ vertexColors:true, roughness:.45 })); m.castShadow = m.receiveShadow = true; football.add(m); scene.add(football); }
+// soft contact shadows that follow the boots and the ball
+const blobs = []; { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(8,38,6,.85)'); g.addColorStop(1, 'rgba(8,38,6,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(cv);
+  for (let i = 0; i < 3; i++) { const o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ map:t, transparent:true, depthWrite:false })); o.position.y = .011+i*.001; scene.add(o); blobs.push(o); } }
+const blob = (o, x, y, z, w) => { o.position.x = x; o.position.z = z; const k = Math.max(0, 1-y*2.6); o.material.opacity = k; o.scale.set(w, 1, w); };
+
+// ---------- drawing ----------
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas:$('view'), antialias:true, alpha:true, powerPreference:'high-performance' }); }
+catch (e) { $('load').textContent = 'הדפדפן הזה לא תומך בתלת־ממד (WebGL).'; throw e; }
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 1.02;
+scene.environment = environment(renderer); scene.environmentIntensity = .62;
+const cam = new THREE.PerspectiveCamera(27, 1, .1, 120), S = { char:CAST[0], pose:'idle', cam:'full', yaw:-.42, spin:0, near:0, from:null, since:0 };
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches, rigs = new Map(), only = r => { for (const q of rigs.values()) q.turn.visible = q === r; };
+
+function snap(cv, c, name, yaw, t, { w, h, y = .93, dist = 5.4, fov = 24, high = 0, stage = false }) {
+  const r = rigs.get(c.id); only(r); world.visible = ringG.visible = stage; football.visible = false; blobs.forEach(o => { o.visible = stage; });
+  const p = pose(r, name, t); r.turn.rotation.y = yaw; settle(r, p.jump); if (stage) [0, 1].forEach(i => { r.foot[i].getWorldPosition(tv); blob(blobs[i], tv.x+.02, tv.y-.09, tv.z+.04, .34); }); blobs[2].material.opacity = 0;
+  const k = new THREE.PerspectiveCamera(fov, w/h, .1, 120); k.position.set(0, y+high, dist); k.lookAt(0, y, 0);
+  renderer.setPixelRatio(1); renderer.setSize(w, h, false); renderer.render(scene, k); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(renderer.domElement, 0, 0);
+}
+const faceOf = (cv, c) => snap(cv, c, 'idle', -.4, 0, { w:300, h:300, y:1.56, dist:3.6, fov:17 });
+function sides() { $('turn').querySelectorAll('canvas').forEach((cv, i) => snap(cv, S.char, 'idle', [0, -.8, -Math.PI/2, Math.PI][i], 0, { w:420, h:700, y:.96, dist:5.8, fov:23 })); size(); }
+function size() { const v = $('view'), w = v.clientWidth, h = v.clientHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(w, h, false); cam.aspect = w/h; cam.updateProjectionMatrix(); }
+function frame() { const a = cam.aspect, n = ease(S.near), far = Math.max(5.3, 3.3/Math.min(1, a)); cam.position.set(0, 1.22+.42*n, far+(Math.max(2.0, 1.45/Math.min(1, a))-far)*n); cam.lookAt(0, 1.02+.60*n, 0); }
+
+const CAMS = [['full','גוף מלא'],['near','תקריב']];
+const press = () => { for (const [id, v] of [['poses', S.pose], ['cams', S.cam], ['cast', S.char.id]]) for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === v); $('name').textContent = S.char.name; $('role').textContent = S.char.role; };
+const btns = a => a.map(p => `<button data-v="${p[0]}">${p[1]}</button>`).join('');
+$('poses').innerHTML = btns(POSES); $('cams').innerHTML = btns(CAMS);
+$('cast').innerHTML = CAST.map(c => `<button data-v="${c.id}"><canvas></canvas>${c.name}</button>`).join('');
+$('turn').innerHTML = ['חזית', 'שלושה רבעים', 'צד', 'גב'].map(n => `<figure><canvas></canvas>${n}</figure>`).join('');
+let clock = 0;
+const go = name => { S.from = POSED(rigs.get(S.char.id)).map(o => o.quaternion.clone()); S.pose = name; S.since = clock; S.t0 = clock; };
+const pick = (id, fn) => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b && rigs.has(S.char.id)) { fn(b.dataset.v); press(); } });
+pick('poses', go); pick('cams', v => { S.cam = v; });
+pick('cast', v => { if (!rigs.has(v)) return; S.char = CAST.find(c => c.id === v); S.pose = S.char.pose; S.from = null; S.t0 = clock; sides(); });
+const view = $('view'); let drag = null;
+view.addEventListener('pointerdown', e => { drag = e.clientX; S.spin = 0; view.setPointerCapture(e.pointerId); });
+view.addEventListener('pointermove', e => { if (drag == null) return; const d = (e.clientX-drag)*.011; S.yaw += d; S.spin = d; drag = e.clientX; });
+for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, () => { drag = null; });
+view.addEventListener('keydown', e => { const d = { ArrowLeft:-.25, ArrowRight:.25 }[e.key]; if (d) { S.yaw += d; e.preventDefault(); } });
+const ro = new ResizeObserver(() => size()); ro.observe(view);
+
+await Promise.race([document.fonts.load('900 40px Rubik'), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
+S.pose = S.char.pose; S.t0 = 0; let last = performance.now();
+const draw = now => {
+  const dt = Math.min(.05, (now-last)/1000); last = now; clock += dt;
+  if (drag == null) { S.yaw += S.spin; S.spin *= .94; }
+  S.near = still ? +(S.cam === 'near') : Math.min(1, Math.max(0, S.near+(S.cam === 'near' ? dt : -dt)*1.8));
+  const r = rigs.get(S.char.id); only(r); world.visible = ringG.visible = true;
+  const b = pose(r, S.pose, still ? .55 : clock-S.t0); r.turn.rotation.y = S.yaw; settle(r, b.jump, S.from, still ? 1 : (clock-S.since)/.3);
+  football.visible = !b.hide; football.position.set(b.x, b.y, b.z).applyAxisAngle(V(0, 1, 0), S.yaw); football.rotation.set(b.spin || .4, S.yaw, 0);
+  blobs.forEach(o => { o.visible = true; });
+  [0, 1].forEach(i => { r.foot[i].getWorldPosition(tv); blob(blobs[i], tv.x+Math.sin(S.yaw)*.05, tv.y-.09, tv.z+Math.cos(S.yaw)*.05, .36); });
+  blob(blobs[2], football.position.x, b.hide ? 9 : b.y-.11, football.position.z, .32);
+  frame(); renderer.render(scene, cam);
+};
+// the first player shows as soon as it is ready; the others are built between frames
+const thumbs = $('cast').querySelectorAll('canvas');
+const b0 = performance.now(); rigs.set('hero', build(CAST[0])); const buildMs = Math.round(performance.now()-b0); scene.add(rigs.get('hero').turn);
+snap($('after'), CAST[0], 'idle', -.45, 0, { w:760, h:760, y:.95, dist:5.3, fov:23, high:.35, stage:true });
+faceOf(thumbs[0], CAST[0]); sides(); press(); $('load').remove(); renderer.setAnimationLoop(draw);
+for (let i = 1; i < CAST.length; i++) { await new Promise(r => setTimeout(r, 30)); const r = build(CAST[i]); scene.add(r.turn); rigs.set(CAST[i].id, r); faceOf(thumbs[i], CAST[i]); size(); }
+{ const cv = $('small'), d = 2, W = Math.round(cv.clientWidth*d), H = 120*d, g = cv.getContext('2d'), one = document.createElement('canvas'); cv.width = W; cv.height = H;
+  for (let q = 0; q*84 < W; q++) { g.fillStyle = q%2 ? '#52ab2b' : '#48a125'; g.fillRect(q*84, 0, 84, H); }
+  CAST.forEach((c, j) => { snap(one, c, c.pose, -.5+j*.2, .55, { w:300, h:300, y:.96, dist:5, fov:28, high:2.6 }); const x = W*(j+.5)/6, z = Math.min(170, W/6*1.25); g.fillStyle = 'rgba(0,25,0,.32)'; g.beginPath(); g.ellipse(x+10, H/2+z*.34, z*.22, z*.08, 0, 0, 7); g.fill(); g.drawImage(one, x-z/2, H/2-z/2, z, z); }); size(); }
+window.sketch = { S, press, go, rigs, buildMs, ready:true };
+</script>
+</body>
+</html>

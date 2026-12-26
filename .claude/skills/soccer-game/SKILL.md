@@ -230,7 +230,7 @@ The user's player is customisable: hair style, hair colour, skin tone and boot c
   - Shots: direction picks the column, length picks low or high. Dives: the direction of the swipe. Corners: direction and length pick the landing spot.
   - Passes (`js/pass.js`) are swiped on the big pitch, with no panel canvas. Opponents patrol the lanes; `detail` is `{result:'ok'|'cut'|'miss', mate, cutter, to}`.
   - The shooting and passing drills in training use `SwipePad`. Only tackles, corner clearances and the other drills use the timing button.
-- 3D character sketches (three candidate styles) are in `sketches/characters-3d.html`. They are not used by the game yet.
+- 3D characters: the user chose **low poly**. The upgraded version is `sketches/lowpoly-3d.html` (lofted cross-sections, one tone per facet, contact shading baked per corner, about 4,000 to 5,500 triangles a player). The first three candidates are in `sketches/characters-3d.html`. The game does not use either yet.
 - **Moment types and who gets them** (`MatchController.weightsForPosition`):
   - `shoot`, `pass`, `dribble`, `defend`, `save`.
   - `penalty`: you shoot it as FWD or MID, and face it as GK. It is the aim minigame with the penalty layout, and the taker runs up before the strike.
