@@ -66,31 +66,38 @@
   }
 
   // ---------- camera ----------
-  // Top-down with a slight tilt: ground y is squashed by `tilt`, heights go straight up the screen.
+  // A broadcast camera above and behind the play, in true perspective. (cam.x, cam.y) is the
+  // point on the grass it looks at, `zoom` the pixels per metre there, `tilt` the sine of the
+  // angle it looks down at: 1 is straight down, lower sees more of the players and the stands.
+  // "Turned" ground coordinates: rx to the right of the screen, ry toward the viewer.
   function makeCamera(W, H, cam) {
     const rot = ((cam.rotation || 0) * Math.PI) / 180;
     const cos = Math.cos(rot), sin = Math.sin(rot);
-    const s = cam.zoom || 16;           // px per metre
-    const tilt = cam.tilt || 0.84;      // 1 = pure top-down, lower = more angled
-    const hf = 0.95;                    // height factor
+    const s = cam.zoom || 16, tilt = cam.tilt || 0.56, up = Math.sqrt(1 - tilt * tilt);
+    const D = (1.75 * W) / s;           // metres from the camera to the point it looks at
     const cx = cam.x, cy = cam.y;
-    const oy = H * (cam.screenY != null ? cam.screenY : 0.5); // where the camera centre sits on screen
-    function proj(x, y, z) {
-      const dx = x - cx, dy = y - cy;
-      const rx = dx * cos - dy * sin, ry = dx * sin + dy * cos;
-      return { x: W / 2 + rx * s, y: oy + ry * s * tilt - (z || 0) * s * hf };
+    const oy = H * (cam.screenY != null ? cam.screenY : 0.5); // where that point sits on screen
+    const turn = (x, y) => ({ rx: (x - cx) * cos - (y - cy) * sin, ry: (x - cx) * sin + (y - cy) * cos });
+    function projT(rx, ry, z) {
+      const k = (s * D) / Math.max(1.5, D - ry * up - (z || 0) * tilt);
+      return { x: W / 2 + rx * k, y: oy + (ry * tilt - (z || 0) * up) * k, s: k }; // s: pixels per metre right there
     }
-    // screen point → ground point, the inverse of proj at z = 0
+    const proj = (x, y, z) => { const q = turn(x, y); return projT(q.rx, q.ry, z); };
+    // a screen row → how far toward the viewer the grass there is
+    const rowT = (py) => { const v = (py - oy) / s, d = D * tilt + v * up; return d > 0.02 * D ? (v * D) / d : -Infinity; };
+    // screen point → ground point, the inverse of proj at z = 0 (rows above the horizon count as the far distance)
     function unproj(px, py) {
-      const rx = (px - W / 2) / s, ry = (py - oy) / (s * tilt);
+      const ry = Math.max(-400, rowT(py)), rx = (px - W / 2) / projT(0, ry, 0).s;
       return { x: cx + rx * cos + ry * sin, y: cy - rx * sin + ry * cos };
     }
-    function groundTransform(ctx, dpr) {
-      const a = s * cos, b = s * tilt * sin, c = -s * sin, d = s * tilt * cos;
-      const e = W / 2 - (a * cx + c * cy), f = oy - (b * cx + d * cy);
-      ctx.setTransform(a * dpr, b * dpr, c * dpr, d * dpr, e * dpr, f * dpr);
+    // canvas units become metres on the grass around (x, y), with (x, y) as the origin
+    function groundTransform(ctx, dpr, x, y) {
+      const o = proj(x, y), e = 0.05, a = proj(x + e, y), b = proj(x, y + e), m = dpr / e;
+      ctx.setTransform((a.x - o.x) * m, (a.y - o.y) * m, (b.x - o.x) * m, (b.y - o.y) * m, o.x * dpr, o.y * dpr);
     }
-    return { s, tilt, hf, rot, proj, unproj, groundTransform, W, H };
+    const near = Math.min(rowT(H) + 3, (D * 0.9) / up); // nothing closer than this can be drawn
+    const eye = { x: cx + D * up * sin, y: cy + D * up * cos };
+    return { s, tilt, up, elev: Math.asin(tilt), rot, cos, sin, cx, cy, near, eye, horizon: oy - (D * tilt / up) * s, turn, projT, proj, rowT, unproj, groundTransform, W, H };
   }
 
   // ---------- static textures ----------
@@ -106,129 +113,180 @@
     return ctx.createPattern(c, 'repeat');
   }
 
-  // Crowd + stand steps rendered once in world space (8 px per metre), drawn under the ground transform.
-  const CROWD_PPM = 8, CROWD_PAD = 30;
-  function makeCrowdLayer(home, away) {
+  // A block of seats full of fans, front row at the bottom, tiled along the stands.
+  const SEAT = { ppm: 16, len: 48, deep: 24 };
+  function makeCrowdTile(home, away) {
     const c = document.createElement('canvas');
-    const Wm = PITCH.W + CROWD_PAD * 2, Lm = PITCH.L + CROWD_PAD * 2;
-    c.width = Wm * CROWD_PPM; c.height = Lm * CROWD_PPM;
-    const g = c.getContext('2d'), r = rng(42);
-    g.scale(CROWD_PPM, CROWD_PPM);
-    g.translate(CROWD_PAD, CROWD_PAD);
-    const inner = 7; // stands start this far from the lines
+    c.width = SEAT.len * SEAT.ppm; c.height = SEAT.deep * SEAT.ppm;
+    const g = c.getContext('2d'), r = rng(42), rows = 24, w = 0.8;
+    g.scale(SEAT.ppm, SEAT.ppm);
     const colours = [home.shirt, home.shirt, away.shirt, away.shirt, '#ffffff', '#ffffff', ...PAL.skin, '#222'];
-    for (let y = -CROWD_PAD; y < PITCH.L + CROWD_PAD; y += 0.62) {
-      for (let x = -CROWD_PAD; x < PITCH.W + CROWD_PAD; x += 0.62) {
-        const out = x < -inner || x > PITCH.W + inner || y < -inner || y > PITCH.L + inner;
-        if (!out) continue;
-        // stand steps (rows)
-        const row = Math.floor((y < -inner ? -y : y > PITCH.L + inner ? y : x < 0 ? -x : x) / 1.24);
-        g.fillStyle = PAL.standStep[row % 2];
-        g.fillRect(x, y, 0.63, 0.63);
-        if (r() < 0.86) {
-          g.fillStyle = colours[(r() * colours.length) | 0];
-          g.fillRect(x + 0.08, y + 0.1, 0.44, 0.34);          // body
-          g.fillStyle = PAL.skin[(r() * PAL.skin.length) | 0];
-          g.fillRect(x + 0.17, y - 0.05, 0.26, 0.2);          // head
-        }
+    for (let i = 0; i < rows; i++) {
+      g.fillStyle = PAL.standStep[i % 2]; g.fillRect(0, i, SEAT.len, 1);
+      for (let x = (i % 2) * 0.4; x < SEAT.len; x += w) {
+        if (x > 22.6 && x < 24.4) continue;                 // an aisle
+        if (r() > 0.9) continue;
+        const dy = r() * 0.14;
+        g.fillStyle = colours[(r() * colours.length) | 0]; g.fillRect(x + 0.08, i + 0.4 + dy, 0.64, 0.6);
+        g.fillStyle = PAL.skin[(r() * PAL.skin.length) | 0]; g.fillRect(x + 0.22, i + 0.06 + dy, 0.36, 0.38);
       }
+      g.fillStyle = 'rgba(15,20,40,' + (0.34 * (1 - i / rows)).toFixed(3) + ')'; g.fillRect(0, i, SEAT.len, 1);  // shade under the roof
     }
     return c;
   }
 
   // ---------- pitch ----------
+  // Adds a ground polygon (world points) to the path, cut off where it would pass the camera.
+  function groundPath(ctx, cam, pts) {
+    const q = pts.map((p) => cam.turn(p[0], p[1])), out = [];
+    for (let i = 0; i < q.length; i++) {
+      const a = q[i], b = q[(i + 1) % q.length], ia = a.ry <= cam.near, ib = b.ry <= cam.near;
+      if (ia) out.push(a);
+      if (ia !== ib) { const k = (cam.near - a.ry) / (b.ry - a.ry); out.push({ rx: a.rx + (b.rx - a.rx) * k, ry: cam.near }); }
+    }
+    if (out.length < 3) return;
+    out.forEach((p, i) => { const o = cam.projT(p.rx, p.ry, 0); if (i) ctx.lineTo(o.x, o.y); else ctx.moveTo(o.x, o.y); });
+    ctx.closePath();
+  }
+
   function drawGround(ctx, cam, dpr, st, sit) {
     const { W, H } = cam;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // sky down to the foot of the farthest stand, which covers the seam
+    const farT = Math.min(...[[0, 0], [PITCH.W, 0], [0, PITCH.L], [PITCH.W, PITCH.L]].map((c) => cam.turn(c[0], c[1]).ry)) - 9;
+    const ground = cam.projT(0, farT, 0).y;
+    const sky = ctx.createLinearGradient(0, Math.min(0, ground - H * 0.5), 0, Math.max(60, ground));
+    sky.addColorStop(0, '#5fb4ee'); sky.addColorStop(1, '#d9f0ff');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = PAL.grassEdge;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, Math.max(0, ground), W, H);
 
-    cam.groundTransform(ctx, dpr);
     // mowing stripes (across the pitch, every 5.25 m), extending past the lines like a real stadium
     for (let i = -2; i < 22; i++) {
       ctx.fillStyle = i % 2 ? PAL.grassA : PAL.grassB;
-      ctx.fillRect(-7, i * 5.25, PITCH.W + 14, 5.25);
+      const a = i * 5.25, b = a + 5.3;
+      ctx.beginPath(); groundPath(ctx, cam, [[-7, a], [PITCH.W + 7, a], [PITCH.W + 7, b], [-7, b]]); ctx.fill();
     }
     // worn patches: goal mouths, penalty spots, centre
     const worn = [[34, 3, 7, 0.28], [34, 11, 3, 0.22], [34, 102, 7, 0.28], [34, 94, 3, 0.22], [34, 52.5, 5, 0.14]];
     for (const [x, y, rad, a] of worn) {
-      const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+      if (cam.turn(x, y).ry + rad > cam.near) continue;
+      cam.groundTransform(ctx, dpr, x, y);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rad);
       g.addColorStop(0, `rgba(220,235,170,${a})`);
       g.addColorStop(1, 'rgba(220,235,170,0)');
       ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.fill();
     }
-    // stands
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(st.crowd, -CROWD_PAD, -CROWD_PAD, PITCH.W + CROWD_PAD * 2, PITCH.L + CROWD_PAD * 2);
-
-    // grass grain in screen space
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = st.noise;
-    ctx.globalAlpha = 0.9;
-    ctx.fillRect(0, 0, W, H);
+
+    // grass grain, in bands two metres deep that shrink with distance and stay put on the pitch
+    const band = 2, tex = 14, off = cam.cx * cam.sin + cam.cy * cam.cos, o0 = cam.turn(0, 0).rx;
+    ctx.fillStyle = st.noise; ctx.globalAlpha = 0.9;
+    for (let i = Math.floor((cam.near + off) / band); i > -200; i--) {
+      const a = cam.projT(0, i * band - off, 0), b = cam.projT(0, (i + 1) * band - off, 0);
+      if (b.y < 0 || a.y < ground) break;
+      if (a.y > H) continue;
+      const kx = a.s / tex, ky = (b.y - a.y) / (band * tex);
+      st.noise.setTransform(new DOMMatrix([kx, 0, 0, ky, W / 2 + o0 * a.s, a.y - i * band * tex * ky]));
+      ctx.fillRect(0, a.y, W, b.y - a.y);
+    }
+    st.noise.setTransform(new DOMMatrix());
     ctx.globalAlpha = 1;
 
-    cam.groundTransform(ctx, dpr);
-    drawLines(ctx);
-    drawBoards(ctx, sit);
+    drawLines(ctx, cam);
+    // back sides first, so the side stands close the corners in front of them
+    const sides = [
+      { o: [0, 0], u: [1, 0], n: [0, -1], len: PITCH.W }, { o: [PITCH.W, PITCH.L], u: [-1, 0], n: [0, 1], len: PITCH.W },
+      { o: [0, PITCH.L], u: [0, -1], n: [-1, 0], len: PITCH.L }, { o: [PITCH.W, 0], u: [0, 1], n: [1, 0], len: PITCH.L },
+    ].map((q) => ({ ...q, far: cam.turn(q.n[0] * 1e3, q.n[1] * 1e3).ry })).sort((a, b) => a.far - b.far);
+    for (const q of sides) drawStand(ctx, cam, dpr, st, q);
+    for (const q of sides) drawBoards(ctx, cam, dpr, sit, q);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function drawLines(ctx) {
-    ctx.strokeStyle = PAL.line;
+  function drawLines(ctx, cam) {
+    const W = PITCH.W, L = PITCH.L, w = 0.085;       // half a line's width
     ctx.fillStyle = PAL.line;
-    ctx.lineWidth = 0.16;
-    ctx.lineJoin = 'miter';
-    const W = PITCH.W, L = PITCH.L;
-    ctx.strokeRect(0, 0, W, L);
-    ctx.beginPath(); ctx.moveTo(0, L / 2); ctx.lineTo(W, L / 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(W / 2, L / 2, 9.15, 0, Math.PI * 2); ctx.stroke();
-    dot(ctx, W / 2, L / 2, 0.3);
+    const bar = (x0, y0, x1, y1) => { ctx.beginPath(); groundPath(ctx, cam, [[x0 - w, y0 - w], [x1 + w, y0 - w], [x1 + w, y1 + w], [x0 - w, y1 + w]]); ctx.fill(); };
+    const arc = (x, y, r, a0, a1) => {
+      const n = Math.max(8, Math.ceil(r * (a1 - a0) * 2)), at = (i, q) => { const a = a0 + (a1 - a0) * i / n; return [x + Math.cos(a) * q, y + Math.sin(a) * q]; };
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) groundPath(ctx, cam, [at(i, r - w), at(i, r + w), at(i + 1.04, r + w), at(i + 1.04, r - w)]);
+      ctx.fill();
+    };
+    const dot = (x, y, r) => { ctx.beginPath(); groundPath(ctx, cam, Array.from({ length: 14 }, (_, i) => [x + Math.cos(i / 14 * Math.PI * 2) * r, y + Math.sin(i / 14 * Math.PI * 2) * r])); ctx.fill(); };
+    const box = (x0, y0, x1, y1) => { bar(x0, y0, x1, y0); bar(x0, y1, x1, y1); bar(x0, y0, x0, y1); bar(x1, y0, x1, y1); };
+    box(0, 0, W, L);
+    bar(0, L / 2, W, L / 2);
+    arc(W / 2, L / 2, 9.15, 0, Math.PI * 2);
+    dot(W / 2, L / 2, 0.3);
     const a = Math.asin((16.5 - 11) / 9.15);
     for (const top of [true, false]) {
-      const y0 = top ? 0 : L, dir = top ? 1 : -1;
-      const pbW = 40.32, gbW = 18.32;
-      ctx.strokeRect((W - pbW) / 2, top ? 0 : L - 16.5, pbW, 16.5);
-      ctx.strokeRect((W - gbW) / 2, top ? 0 : L - 5.5, gbW, 5.5);
-      const spotY = y0 + dir * 11;
-      dot(ctx, W / 2, spotY, 0.25);
-      ctx.beginPath();
-      if (top) ctx.arc(W / 2, spotY, 9.15, a, Math.PI - a);
-      else ctx.arc(W / 2, spotY, 9.15, Math.PI + a, Math.PI * 2 - a);
-      ctx.stroke();
+      const Y = (d) => top ? d : L - d;
+      for (const [bw, d] of [[40.32, 16.5], [18.32, 5.5]]) box((W - bw) / 2, Math.min(Y(0), Y(d)), (W + bw) / 2, Math.max(Y(0), Y(d)));
+      dot(W / 2, Y(11), 0.25);
+      if (top) arc(W / 2, 11, 9.15, a, Math.PI - a); else arc(W / 2, L - 11, 9.15, Math.PI + a, Math.PI * 2 - a);
     }
-    // corner arcs
-    const c = [[0, 0, 0], [W, 0, Math.PI / 2], [W, L, Math.PI], [0, L, Math.PI * 1.5]];
-    for (const [x, y, s] of c) { ctx.beginPath(); ctx.arc(x, y, 1, s, s + Math.PI / 2); ctx.stroke(); }
+    [[0, 0], [W, 0], [W, L], [0, L]].forEach(([x, y], i) => arc(x, y, 1, i * Math.PI / 2, (i + 1) * Math.PI / 2));
   }
-  function dot(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
 
-  // Advertising boards: flat bands just outside the lines, text follows pitch orientation.
-  function drawBoards(ctx, sit) {
-    const texts = sit.boards || ['SOCCER', 'NEW SEASON', 'SOCCER', 'MATCHDAY'];
-    const cols = ['#c8161d', '#1d3fb8', '#c8161d', '#10306e'];
-    const seg = 9, h = 1.1, gap = 4.2;
-    ctx.save();
-    ctx.font = 'italic 700 0.85px Oswald, "Arial Narrow", sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr';
-    const run = (len, place) => {
-      for (let i = 0, k = 0; i < len; i += seg, k++) {
-        place(i, k);
+  // ---------- around the pitch ----------
+  // A side is { o: corner, u: direction along it, n: outward direction, len }.
+  // at(along, out, height) → screen point; null when it is too close to the camera to draw.
+  function sideAt(cam, q) {
+    return (a, d, z) => { const t = cam.turn(q.o[0] + q.u[0] * a + q.n[0] * d, q.o[1] + q.u[1] * a + q.n[1] * d); return t.ry > cam.near ? null : cam.projT(t.rx, t.ry, z); };
+  }
+  // is the camera on the pitch side of a line `d` metres out?
+  const faces = (cam, q, d) => (cam.eye.x - q.o[0]) * q.n[0] + (cam.eye.y - q.o[1]) * q.n[1] < d;
+  const visible = (cam, p) => p.every(Boolean) && Math.max(...p.map((v) => v.x)) > 0 && Math.min(...p.map((v) => v.x)) < cam.W && Math.max(...p.map((v) => v.y)) > 0 && Math.min(...p.map((v) => v.y)) < cam.H;
+
+  const STAND = { from: 7.5, wall: 1.3, deep: 24, out: 0.86, rise: 0.56 }; // metres out and up per metre of seating
+  function drawStand(ctx, cam, dpr, st, q) {
+    if (!faces(cam, q, STAND.from)) return;
+    const at = sideAt(cam, q), seat = (a, v) => at(a, STAND.from + v * STAND.out, STAND.wall + v * STAND.rise);
+    const u = 6, dv = 6, P = SEAT.ppm, from = -30, to = q.len + 30;
+    for (let a = from; a < to; a += u) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const wall = [at(a, STAND.from, 0), at(a + u + 0.1, STAND.from, 0), at(a + u + 0.1, STAND.from, STAND.wall), at(a, STAND.from, STAND.wall)];
+      if (visible(cam, wall)) { ctx.fillStyle = '#20242c'; poly(ctx, wall); ctx.fill(); }
+      const roof = [seat(a, STAND.deep), seat(a + u + 0.1, STAND.deep)];
+      if (roof.every(Boolean)) { const h = roof[0].s * 0.9; ctx.fillStyle = '#e9edf2'; poly(ctx, [...roof, { x: roof[1].x, y: roof[1].y - h }, { x: roof[0].x, y: roof[0].y - h }]); ctx.fill(); }
+      for (let v = STAND.deep - dv; v >= 0; v -= dv) {
+        const p = [seat(a, v + dv), seat(a + u, v + dv), seat(a + u, v), seat(a, v)];  // back left, back right, front right, front left
+        if (!visible(cam, p)) continue;
+        // the block as a parallelogram through its middle, a touch oversized to hide the seams
+        const ax = (p[1].x - p[0].x + p[2].x - p[3].x) / 2, ay = (p[1].y - p[0].y + p[2].y - p[3].y) / 2;
+        const bx = (p[3].x - p[0].x + p[2].x - p[1].x) / 2, by = (p[3].y - p[0].y + p[2].y - p[1].y) / 2;
+        const mx = (p[0].x + p[1].x + p[2].x + p[3].x) / 4, my = (p[0].y + p[1].y + p[2].y + p[3].y) / 4;
+        ctx.setTransform(ax * dpr, ay * dpr, bx * dpr, by * dpr, mx * dpr, my * dpr);
+        ctx.drawImage(st.crowd, ((((a - from) % SEAT.len) + SEAT.len) % SEAT.len) * P, (SEAT.deep - v - dv) * P, u * P, dv * P, -0.515, -0.515, 1.03, 1.03);
       }
-    };
-    const board = (k) => {
-      ctx.fillStyle = cols[k % cols.length];
-      ctx.fillRect(0, 0, seg - 0.1, h);
-      ctx.fillStyle = 'rgba(255,255,255,0.18)';
-      ctx.fillRect(0, 0, seg - 0.1, h * 0.35);
-      ctx.fillStyle = '#fff';
-      ctx.fillText(texts[k % texts.length], seg / 2, h / 2 + 0.05);
-    };
-    run(PITCH.W + 10, (i, k) => { ctx.save(); ctx.translate(-5 + i, -gap - h); board(k); ctx.restore(); });
-    run(PITCH.W + 10, (i, k) => { ctx.save(); ctx.translate(-5 + i, PITCH.L + gap); board(k + 1); ctx.restore(); });
-    run(PITCH.L + 10, (i, k) => { ctx.save(); ctx.translate(PITCH.W + gap, -5 + i); ctx.rotate(Math.PI / 2); ctx.translate(0, -h); board(k + 2); ctx.restore(); });
-    run(PITCH.L + 10, (i, k) => { ctx.save(); ctx.translate(-gap, -5 + i + seg); ctx.rotate(-Math.PI / 2); ctx.translate(0, -h); board(k + 3); ctx.restore(); });
-    ctx.restore();
+    }
+  }
+
+  // Advertising boards: standing panels just outside the lines, facing the pitch.
+  function drawBoards(ctx, cam, dpr, sit, q) {
+    const gap = 4.2, seg = 9, h = 1.15;
+    if (!faces(cam, q, gap)) return;
+    const texts = sit.boards || ['SOCCER', 'NEW SEASON', 'SOCCER', 'MATCHDAY'];
+    const cols = ['#c8161d', '#1d3fb8', '#c8161d', '#10306e'], at = sideAt(cam, q);
+    for (let a = -5, k = 0; a < q.len + 5; a += seg, k++) {
+      const p = [at(a, gap, 0), at(a + seg, gap, 0), at(a + seg, gap, h), at(a, gap, h)];
+      if (!visible(cam, p)) continue;
+      const lerp = (m, n, v) => ({ x: m.x + (n.x - m.x) * v, y: m.y + (n.y - m.y) * v });
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = 'rgba(0,30,0,.25)'; poly(ctx, [p[0], p[1], { x: p[1].x + 4, y: p[1].y + 4 }, { x: p[0].x + 4, y: p[0].y + 4 }]); ctx.fill();
+      ctx.fillStyle = cols[k % cols.length]; poly(ctx, p); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.18)'; poly(ctx, [lerp(p[3], p[0], 0.35), lerp(p[2], p[1], 0.35), p[2], p[3]]); ctx.fill();
+      const c = at(a + seg / 2, gap, h / 2), c1 = at(a + seg / 2 + 0.5, gap, h / 2), c2 = at(a + seg / 2, gap, h / 2 - 0.5);
+      if (!c || !c1 || !c2) continue;
+      const f = c1.x < c.x ? -2 : 2;
+      ctx.setTransform((c1.x - c.x) * f * dpr, (c1.y - c.y) * f * dpr, (c2.x - c.x) * 2 * dpr, (c2.y - c.y) * 2 * dpr, c.x * dpr, c.y * dpr);
+      ctx.scale(0.01, 0.01);           // tiny font sizes are unreliable, so set the text in centimetres
+      ctx.font = 'italic 700 88px Oswald, "Arial Narrow", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr';
+      ctx.fillStyle = '#fff'; ctx.fillText(texts[k % texts.length], 0, 5);
+    }
   }
 
   // ---------- goals ----------
@@ -236,7 +294,8 @@
     const W = 7.32, Hh = 2.44, D = 2.1;
     const x0 = PITCH.W / 2 - W / 2, x1 = PITCH.W / 2 + W / 2;
     const yl = top ? 0 : PITCH.L, yb = top ? -D : PITCH.L + D;
-    const P = (x, y, z) => cam.proj(x, y, z);
+    if (cam.turn(PITCH.W / 2, yb).ry > cam.near) return;
+    const P = (x, y, z) => cam.proj(x, y, z), gs = P(PITCH.W / 2, yl, 0).s;
     // net shadow on grass
     const sh = [P(x0 + 0.6, yl), P(x1 + 0.6, yl), P(x1 + 1.6, yb + (top ? 0.8 : -0.8)), P(x0 + 1.6, yb + (top ? 0.8 : -0.8))];
     ctx.fillStyle = 'rgba(0,30,0,0.22)';
@@ -263,10 +322,10 @@
     const pts = [P(x0, yl, 0), P(x0, yl, Hh), P(x1, yl, Hh), P(x1, yl, 0)];
     ctx.lineCap = 'round';
     ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-    ctx.lineWidth = cam.s * 0.2;
+    ctx.lineWidth = gs * 0.2;
     ctx.beginPath(); ctx.moveTo(pts[0].x + 1.5, pts[0].y + 1); for (const p of pts.slice(1)) ctx.lineTo(p.x + 1.5, p.y + 1); ctx.stroke();
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = cam.s * 0.15;
+    ctx.lineWidth = Math.max(2, gs * 0.15);
     ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (const p of pts.slice(1)) ctx.lineTo(p.x, p.y); ctx.stroke();
   }
   function poly(ctx, q) { ctx.beginPath(); ctx.moveTo(q[0].x, q[0].y); for (const p of q.slice(1)) ctx.lineTo(p.x, p.y); ctx.closePath(); }
@@ -292,21 +351,22 @@
   }
 
   function drawCornerFlag(ctx, cam, x, y, t) {
+    if (cam.turn(x, y).ry > cam.near) return;
     const b = cam.proj(x, y, 0), tp = cam.proj(x, y, 1.6);
     ctx.strokeStyle = 'rgba(0,30,0,0.3)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + cam.s * 0.9, b.y + cam.s * 0.25); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x + b.s * 0.9, b.y + b.s * 0.25); ctx.stroke();
     ctx.strokeStyle = '#f2f2f2'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(tp.x, tp.y); ctx.stroke();
-    const w = Math.sin(t * 5 + x) * cam.s * 0.12;
+    const w = Math.sin(t * 5 + x) * b.s * 0.12;
     ctx.fillStyle = '#e8261e';
-    ctx.beginPath(); ctx.moveTo(tp.x, tp.y); ctx.lineTo(tp.x + cam.s * 0.75, tp.y + cam.s * 0.2 + w); ctx.lineTo(tp.x, tp.y + cam.s * 0.45); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(tp.x, tp.y); ctx.lineTo(tp.x + b.s * 0.75, tp.y + b.s * 0.2 + w); ctx.lineTo(tp.x, tp.y + b.s * 0.45); ctx.closePath(); ctx.fill();
   }
 
   // ---------- players ----------
   // Chunky, big-head, flat-shaded figure seen from above/front. Feet at (sx, sy).
   function drawPlayer(ctx, cam, p, kit, t, look, sit) {
     const pt = cam.proj(p.x, p.y, 0);
-    const H = 1.8 * cam.s * cam.hf * 1.45; // exaggerated size — players read as characters, not dots
+    const H = 1.8 * pt.s * cam.up * 1.62; // exaggerated size — players read as characters, not dots
     let options = p;
     if (sit && !p.view) {
       // Turn toward the ball. An outfield ball carrier looks toward the goal.
@@ -314,20 +374,21 @@
       const target = onBall && p.role !== 'gk' ? cam.proj(34, 0) : sit.ball ? cam.proj(sit.ball.x, sit.ball.y) : pt;
       const dx = target.x-pt.x, dy = target.y-pt.y;
       const view = p.pose === 'celebrate' ? 'front' : Math.abs(dx)>Math.abs(dy)*1.6 ? 'side' : dy < -2 ? 'back' : 'front';
-      options = { ...p, view, facing: p.facing || (dx < -1 ? 'left' : 'right'), elev: 0.5 };
+      options = { ...p, view, facing: p.facing || (dx < -1 ? 'left' : 'right'), elev: cam.elev };
       // The 3D players turn freely: where they are running, else the target of a kick
       // (p.lookAt), else the ball. A player who is being moved runs rather than slides.
+      const heading = (a, b) => { const m = cam.turn(a.x, a.y), n = cam.turn(b.x, b.y); return Math.atan2(n.rx - m.rx, n.ry - m.ry); };
       const dt = p._t != null ? t - p._t : 0;
       let speed = p._speed || 0;
       if (dt > 0.001) {
         const vx = p.x - p._x, vy = p.y - p._y;
         speed += (Math.min(9, Math.hypot(vx, vy) / dt) - speed) * Math.min(1, dt * 12);
-        if (speed > 0.7 && Math.hypot(vx, vy) > 1e-4) { const q = cam.proj(p.x + vx, p.y + vy); p._way = Math.atan2(q.x - pt.x, q.y - pt.y); }
+        if (speed > 0.7 && Math.hypot(vx, vy) > 1e-4) { p._way = heading(p, { x: p.x + vx, y: p.y + vy }); }
       }
       if (dt < 0 || dt > 0.001 || p._t == null) { p._t = t; p._x = p.x; p._y = p.y; p._speed = speed; }
-      const at = p.lookAt ? cam.proj(p.lookAt.x, p.lookAt.y) : target;
+      const at = p.lookAt || (onBall && p.role !== 'gk' ? { x: 34, y: 0 } : sit.ball || { x: p.x, y: p.y + 1 });
       const still = p.pose === 'kick' || p.pose === 'keeper' || p.lean;
-      const want = p.pose === 'celebrate' ? 0 : speed > 0.7 && !still && p._way != null ? p._way : Math.atan2(at.x - pt.x, at.y - pt.y);
+      const want = p.pose === 'celebrate' ? 0 : speed > 0.7 && !still && p._way != null ? p._way : heading(p, at);
       if (p._yaw == null) p._yaw = want;
       const turn = Math.atan2(Math.sin(want - p._yaw), Math.cos(want - p._yaw));
       p._yaw += turn * Math.min(1, Math.max(0, dt) * 11);
@@ -652,10 +713,10 @@
   function drawBall(ctx, cam, b, t) {
     const z = b.z || 0;
     const g = cam.proj(b.x, b.y, 0), p = cam.proj(b.x, b.y, z);
-    const r = Math.max(3.5, cam.s * 0.3);
+    const r = Math.max(3.5, g.s * 0.3);
     const sh = Math.max(0.35, 1 - z * 0.08);
     ctx.fillStyle = `rgba(0,25,0,${0.4 * sh})`;
-    ctx.beginPath(); ctx.ellipse(g.x + r * 0.5 + z * cam.s * 0.25, g.y + r * 0.3, r * 1.05 * (2 - sh), r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(g.x + r * 0.5 + z * g.s * 0.25, g.y + r * 0.3, r * 1.05 * (2 - sh), r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
     drawBallIcon(ctx, p.x, p.y - r * 0.7, r * (1 + z * 0.03), (b.spin || 0) * t);
   }
 
@@ -672,16 +733,16 @@
       ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(b.x - Math.cos(ang - 0.45) * 13, b.y - Math.sin(ang - 0.45) * 13); ctx.lineTo(b.x - Math.cos(ang + 0.45) * 13, b.y - Math.sin(ang + 0.45) * 13); ctx.closePath(); ctx.fill();
       return;
     }
-    cam.groundTransform(ctx, dpr);
     const [x, y] = m.at;
+    cam.groundTransform(ctx, dpr, x, y);
     const pulse = 1 + Math.sin(t * 4) * 0.06;
     const r = (m.r || (m.type === 'control' ? 1.3 : 1.1)) * pulse;
     const col = m.type === 'control' ? [110, 255, 110] : m.type === 'target' ? [255, 228, 70] : [255, 80, 70];
     ctx.fillStyle = `rgba(${col},${m.type === 'control' ? 0.28 : 0.16})`;
     ctx.strokeStyle = `rgba(${col},0.75)`;
     ctx.lineWidth = 0.12;
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.arc(x, y, r * 0.55, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2); ctx.stroke();
   }
 
   // ---------- HUD ----------
@@ -762,49 +823,67 @@
     ctx.restore();
   }
 
+  // ---------- scene ----------
+  // Pitch, stadium, markers, players and ball, without the HUD. The minigames draw their
+  // close-ups with it too. W×H are canvas units at dpr device pixels each; returns the camera.
+  let st = null, stKey = '';
+  const still = new WeakMap();
+  function drawScene(ctx, W, H, dpr, sit, t) {
+    const key = sit.home.kit.shirt + sit.away.kit.shirt;
+    if (key !== stKey) { st = { noise: makeNoisePattern(ctx), crowd: makeCrowdTile(sit.home.kit, sit.away.kit) }; stKey = key; }
+    const cam = makeCamera(W, H, sit.camera);
+
+    // While the camera rests, the pitch and stadium are drawn once and reused
+    const c = sit.camera, key2 = [stKey, W, H, dpr, c.x.toFixed(2), c.y.toFixed(2), c.zoom, c.rotation, c.tilt, (c.screenY || 0).toFixed(4), sit.boards].join();
+    let g = still.get(ctx.canvas);
+    if (!g) still.set(ctx.canvas, g = { layer: document.createElement('canvas') });
+    if (g.key === key2 && g.ready !== key2) {
+      g.layer.width = ctx.canvas.width; g.layer.height = ctx.canvas.height;
+      drawGround(g.layer.getContext('2d'), cam, dpr, st, sit); g.ready = key2;
+    }
+    g.key = key2;
+    if (g.ready === key2) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(g.layer, 0, 0); }
+    else drawGround(ctx, cam, dpr, st, sit);
+    for (const m of sit.markers || []) if (m.type !== 'swipe') drawMarker(ctx, cam, dpr, m, t);
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // depth-sorted sprites: goals (by their line), flags, players, ball
+    const items = [];
+    items.push({ y: cam.proj(34, -1).y, draw: () => drawGoal(ctx, cam, true, t, sit.netRipple && sit.netRipple.top) });
+    items.push({ y: cam.proj(34, PITCH.L + 1).y, draw: () => drawGoal(ctx, cam, false, t, sit.netRipple && sit.netRipple.bottom) });
+    for (const [fx, fy] of [[0, 0], [PITCH.W, 0], [0, PITCH.L], [PITCH.W, PITCH.L]]) items.push({ y: cam.proj(fx, fy).y, draw: () => drawCornerFlag(ctx, cam, fx, fy, t) });
+    const r = rng(99);
+    for (const p of sit.players) {
+      const team = sit[p.team];
+      const kit = p.role === 'gk' ? (team.gkKit || KITS.keeper) : team.kit;
+      // every other player gets a stable random look; yours arrives as p.look
+      const rs = PAL.skin[(r() * PAL.skin.length) | 0], rh = PAL.hair[(r() * PAL.hair.length) | 0], rt = NPC_STYLES[(r() * NPC_STYLES.length) | 0];
+      const look = p.look || { skin: p.skin || rs, hair: p.hair || rh, style: p.style || rt, beard: (p.style || rt) === 'bald' };
+      if (p.num == null) p.num = p.role === 'gk' ? 1 : p === sit.hero ? 10 : [2, 3, 4, 5, 6, 7, 8, 9, 11][sit.players.indexOf(p) % 9];
+      if (cam.turn(p.x, p.y).ry < cam.near) items.push({ y: cam.proj(p.x, p.y).y, draw: () => drawPlayer(ctx, cam, p, kit, t, look, sit) });
+    }
+    if (sit.ball) items.push({ y: cam.proj(sit.ball.x, sit.ball.y).y + 0.1, draw: () => drawBall(ctx, cam, sit.ball, t) });
+    items.sort((a, b) => a.y - b.y).forEach((i) => i.draw());
+
+    // the live swipe sits above the players, starting at the ball
+    const sw = (sit.markers || []).find((m) => m.type === 'swipe');
+    if (sw && sit.ball) {
+      const o = cam.proj(sit.ball.x, sit.ball.y);
+      global.drawSwipeArrow(ctx, o, { x: o.x + sw.dx, y: o.y + sw.dy }, sw.ok ? '#ffe13a' : '#cfd3d6');
+    }
+    return cam;
+  }
+
   // ---------- renderer ----------
   function createRenderer(canvas) {
     const ctx = canvas.getContext('2d');
-    let st = null, stKey = '';
     function render(sit, t) {
       const dpr = Math.min(window.devicePixelRatio || 1, 3);
       const W = canvas.clientWidth, H = canvas.clientHeight;
       if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
         canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       }
-      const key = sit.home.kit.shirt + sit.away.kit.shirt;
-      if (key !== stKey) { st = { noise: makeNoisePattern(ctx), crowd: makeCrowdLayer(sit.home.kit, sit.away.kit) }; stKey = key; }
-      const cam = makeCamera(W, H, sit.camera);
-
-      drawGround(ctx, cam, dpr, st, sit);
-      for (const m of sit.markers || []) if (m.type !== 'swipe') drawMarker(ctx, cam, dpr, m, t);
-
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      // depth-sorted sprites: goals (by their line), flags, players, ball
-      const items = [];
-      items.push({ y: cam.proj(34, -1).y, draw: () => drawGoal(ctx, cam, true, t, sit.netRipple && sit.netRipple.top) });
-      items.push({ y: cam.proj(34, PITCH.L + 1).y, draw: () => drawGoal(ctx, cam, false, t, sit.netRipple && sit.netRipple.bottom) });
-      for (const [fx, fy] of [[0, 0], [PITCH.W, 0], [0, PITCH.L], [PITCH.W, PITCH.L]]) items.push({ y: cam.proj(fx, fy).y, draw: () => drawCornerFlag(ctx, cam, fx, fy, t) });
-      const r = rng(99);
-      for (const p of sit.players) {
-        const team = sit[p.team];
-        const kit = p.role === 'gk' ? (team.gkKit || KITS.keeper) : team.kit;
-        // every other player gets a stable random look; yours arrives as p.look
-        const rs = PAL.skin[(r() * PAL.skin.length) | 0], rh = PAL.hair[(r() * PAL.hair.length) | 0], rt = NPC_STYLES[(r() * NPC_STYLES.length) | 0];
-        const look = p.look || { skin: p.skin || rs, hair: p.hair || rh, style: p.style || rt, beard: (p.style || rt) === 'bald' };
-        if (p.num == null) p.num = p.role === 'gk' ? 1 : p === sit.hero ? 10 : [2, 3, 4, 5, 6, 7, 8, 9, 11][sit.players.indexOf(p) % 9];
-        items.push({ y: cam.proj(p.x, p.y).y, draw: () => drawPlayer(ctx, cam, p, kit, t, look, sit) });
-      }
-      if (sit.ball) items.push({ y: cam.proj(sit.ball.x, sit.ball.y).y + 0.1, draw: () => drawBall(ctx, cam, sit.ball, t) });
-      items.sort((a, b) => a.y - b.y).forEach((i) => i.draw());
-
-      // the live swipe sits above the players, starting at the ball
-      const sw = (sit.markers || []).find((m) => m.type === 'swipe');
-      if (sw && sit.ball) {
-        const o = cam.proj(sit.ball.x, sit.ball.y);
-        global.drawSwipeArrow(ctx, o, { x: o.x + sw.dx, y: o.y + sw.dy }, sw.ok ? '#ffe13a' : '#cfd3d6');
-      }
-
+      drawScene(ctx, W, H, dpr, sit, t);
       drawScoreboard(ctx, W, sit);
       drawBanner(ctx, W, H, sit.caption, t, sit.captionAppear);
     }
@@ -812,7 +891,7 @@
   }
 
   global.SoccerKit = {
-    createRenderer, makeCamera, KITS, PAL, PITCH, drawBanner, drawScoreboard, shade,
+    createRenderer, drawScene, makeCamera, KITS, PAL, PITCH, drawBanner, drawScoreboard, shade,
     drawFigure, drawBust, drawHead, drawBallIcon, drawCallBubble, makeNoisePattern, normKit, slantText, FONT, rng,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

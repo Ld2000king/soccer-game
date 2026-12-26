@@ -205,7 +205,7 @@ async function start(){
     const hold = Math.abs(lean);
     ctx.fillStyle = "rgba(0,28,8,.26)"; ctx.beginPath(); ctx.ellipse(x+height*.09, y+height*.012, height*(.21+hold*.22), height*(.062+elev*.05), .1, 0, TAU); ctx.fill();
 
-    const m = ctx.getTransform(), dpr = Math.hypot(m.a, m.b) || 1, size = 2*HALF*height/(TALL*Math.cos(elev)), px = Math.max(24, Math.ceil(size*dpr/8)*8);
+    const m = ctx.getTransform(), dpr = Math.hypot(m.a, m.b) || 1, size = 2*HALF*height/(TALL*Math.cos(elev)), px = Math.max(24, Math.ceil(size*dpr/24)*24);
     const skin = skinFor(kit, look, { ...o, pose: o.pose }), feet = size/2*(1+Math.cos(elev)/HALF), put = s=> ctx.drawImage(...(Array.isArray(s) ? s : [s]), x-size/2, y-feet, size, size);
     if(px > LIVE){
       put(render(skin, Math.min(px, 2048), { pose, ph, yaw, lean, elev, blink: t%3.7 > 3.58 }));

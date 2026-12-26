@@ -70,7 +70,7 @@ function buildSituation(type, m, kits){
 
   if(type==="shoot"){
     // one-on-one: only the keeper between you and the goal, a defender chasing
-    sit.camera = { x: 34, y: 16, zoom: 14 };
+    sit.camera = { x: 34, y: 16, zoom: 16.5 };
     sit.hero = add(me, 38, 22, { pose:"run", marker:true });
     sit.keeper = add(them, 34, 3.5, { role:"gk", pose:"keeper", x: 34 });
     sit.chaser = add(them, 36, 27, { pose:"run" });
@@ -109,7 +109,7 @@ function buildSituation(type, m, kits){
     sit.markers.push({ type:"pass", from:[sit.ball.x, sit.ball.y], to:[sit.mate.x, sit.mate.y - 1] });
   } else if(type==="dribble"){
     // a defender squared up to you on the edge of the box
-    sit.camera = { x: 34, y: 25, zoom: 14 };
+    sit.camera = { x: 34, y: 25, zoom: 16.5 };
     sit.hero = add(me, 36, 31, { pose:"run", marker:true });
     sit.defender = add(them, 35.5, 25.5, { pose:"idle" });
     sit.keeper = add(them, 34, 2.5, { role:"gk", pose:"keeper", x: 34 });
@@ -121,7 +121,7 @@ function buildSituation(type, m, kits){
     sit.markers.push({ type:"control", at:[sit.ball.x, sit.ball.y] });
   } else if(type==="defend"){
     // they are running at your goal (top); you have to get across
-    sit.camera = { x: 34, y: 17, zoom: 14 };
+    sit.camera = { x: 34, y: 17, zoom: 15.5 };
     sit.attacker = add(them, 37, 21, { pose:"run" });
     sit.hero = add(me, 29, 16.5, { pose:"run", marker:true });
     sit.keeper = add(me, 34, 3, { role:"gk", pose:"keeper", x: 34 });
@@ -134,7 +134,7 @@ function buildSituation(type, m, kits){
     sit.markers.push({ type:"run", from:[sit.hero.x, sit.hero.y], to:[sit.ball.x - 0.8, sit.ball.y + 0.6] });
   } else if(type==="penalty"){
     // the ball on the spot, the keeper on his line, everyone else outside the box and the D
-    sit.camera = { x: 34, y: 12, zoom: 17 };
+    sit.camera = { x: 34, y: 12, zoom: 19 };
     if(!isGK){
       sit.hero = add(me, 34, 17.2, { pose:"idle", marker:true, exact:true });
       sit.keeper = add(them, 34, 1.6, { role:"gk", pose:"keeper", exact:true });
@@ -172,7 +172,7 @@ function buildSituation(type, m, kits){
       add(them, 40, 12, { pose:"jog" });
       add(them, 27, 11, { pose:"jog" });
     }
-    sit.camera = { x: 34, y: 15, zoom: 13 };
+    sit.camera = { x: 34, y: 15, zoom: 15.5 };
     sit.ball = { x: X(bx), y: by, z: 0 };
     sit.ux = flip ? -ux : ux;    // the run to the goal, as it looks on the (possibly mirrored) pitch
     sit.markers.push({ type: isGK ? "danger" : "control", at:[sit.ball.x, sit.ball.y] });
@@ -181,7 +181,7 @@ function buildSituation(type, m, kits){
     const attack = !isGK && m.p.position!=="DEF";
     const s = flip ? -1 : 1;                                   // which corner: +1 is the taker's right
     sit.cornerSide = s; sit.cornerAttack = attack;
-    sit.camera = { x: X(46.2), y: 20, zoom: 9.2 };
+    sit.camera = { x: X(47), y: 14, zoom: 10.8 };
     const cx = 65.5, cy = 1.4;
     const mine  = [[29.5, 8.5], [37.5, 6.8], [33, 13], [43, 10.6]];
     const theirs = [[32.3, 7.2], [36.3, 9.8], [40.3, 7.2], [29, 11.6], [33.6, 14.2]];
@@ -207,7 +207,7 @@ function buildSituation(type, m, kits){
     sit.cornerTargets = { N:{ x:34 + s*4.6, y:4.4 }, M:{ x:34, y:10.2 }, F:{ x:34 - s*4.6, y:4.8 } };
   } else { // save
     // a striker shaping to shoot from the edge of the box; you are the keeper
-    sit.camera = { x: 34, y: 13, zoom: 16 };
+    sit.camera = { x: 34, y: 13, zoom: 18 };
     sit.hero = add(me, 34, 1.3, { role:"gk", pose:"keeper", marker:true, x: 34 });
     sit.attacker = add(them, 38, 17, { pose:"run" });
     add(me, 29, 12, { pose:"jog" });
@@ -468,15 +468,19 @@ const SituationView = {
         await this.tween(b, { x: hx + 0.5, y: d.y - 6.9 }, 760);
         this.caption("עבר אותו!");
       } else {
-        // he reaches you: dead on if you picked the same lane, a shoulder challenge if next to it
-        const meet = hx + (dx - hx)*0.3;
+        // he is in the lane you ran into (a lost duel always reports that lane), and takes it off you
+        const meet = dx;
         this.tween(hero, { x: hx, y: hero.y - 2 }, 420);
         this.tween(b, { x: hx + 0.5, y: hero.y - 2.9 }, 420);   // the ball goes with you
         this.tween(d, { x: meet, y: b.y - 2.2 }, 380);
         await this.wait(380);
         d.pose = "run";
-        this.tween(d, { y: d.y + 7 }, 700);
-        await this.tween(b, { x: meet + 0.4, y: b.y + 5 }, 700);
+        // his ball now: the ring turns red, he runs off with it in front of him and you chase
+        for(const mk of sit.markers) if(mk.type==="control") mk.type = "danger";
+        const away = b.y + 5.5;
+        this.tween(d, { x: meet + 1.5, y: away - 1.1 }, 800);
+        this.tween(hero, { y: away - 4 }, 1000);
+        await this.tween(b, { x: meet + 1.5, y: away }, 800);
         hero.pose = "idle";
         this.caption("איבדת את הכדור!");
       }

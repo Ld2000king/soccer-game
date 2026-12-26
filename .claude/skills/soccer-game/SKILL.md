@@ -1,6 +1,6 @@
 ---
 name: soccer-game
-description: The user's house style for their soccer/football game - how match "situations" (moments like a cross from the byline, a corner, free kick, penalty, one-on-one, counter-attack, a goal) must LOOK and be composed on screen. Bright top-down slightly-tilted pitch with mowing stripes and chalky lines, chunky big-head players with soft drop shadows, 3D goals with diamond nets, stands + ad boards, a glossy two-team scoreboard pill with the minute in the middle, and a slanted purple caption banner - the look of classic mobile soccer "moments" games in the New Star Soccer tradition. Use this skill whenever the user invokes "SOCCER GAME" / "soccer-game", or asks to build, draw, render, design, add or fix any match situation, pitch, player sprite, goal, scoreboard/HUD, camera, or gameplay screen for their soccer / football / כדורגל game, even if they don't mention the style explicitly. Also use it when they say something like "make it look like my soccer game" or "in the style of the soccer skill".
+description: The user's house style for their soccer/football game - how match "situations" (moments like a cross from the byline, a corner, free kick, penalty, one-on-one, counter-attack, a goal) must LOOK and be composed on screen. Bright pitch from an angled broadcast camera with mowing stripes and chalky lines, chunky big-head players with soft drop shadows, 3D goals with diamond nets, stands + ad boards, a glossy two-team scoreboard pill with the minute in the middle, and a slanted purple caption banner - the look of classic mobile soccer "moments" games in the New Star Soccer tradition. Use this skill whenever the user invokes "SOCCER GAME" / "soccer-game", or asks to build, draw, render, design, add or fix any match situation, pitch, player sprite, goal, scoreboard/HUD, camera, or gameplay screen for their soccer / football / כדורגל game, even if they don't mention the style explicitly. Also use it when they say something like "make it look like my soccer game" or "in the style of the soccer skill".
 ---
 
 # SOCCER GAME — how situations look in my game
@@ -23,7 +23,7 @@ Don't clutter beyond that. No minimap, no stamina bars on the pitch, no floating
 ## Camera & framing
 
 - **Portrait, full-bleed pitch.** Grass fills the whole screen; there are no letterbox bars.
-- **Top-down with a slight tilt** (ground squashed to ~0.84 vertically; heights go straight up the screen). Not isometric, not side-on, not true 3D perspective.
+- **Broadcast angle in true perspective** (the user asked for less top-down, more angled). `makeCamera` in `js/pitch.js` looks down at about 34° (`tilt` is the sine, default 0.56): near players are bigger, the goal is farther away, the stands rise behind it with sky above. `zoom` is px per metre at the point the camera looks at; `proj(x,y,z).s` is the scale at any other point. Anything drawn on the pitch must be sized with that local scale. The kit in `references/` still has the old flat camera.
 - **Zoom so ~25–30 m of pitch spans the screen width** (kit: `zoom` 13–15 px/m on a 390 px-wide phone). Players are small but clearly characters.
 - **Rotate the camera to the situation.** The goal being attacked sits at the top (rotation 0, reference 2) or on the right (rotation 90, reference 1). Pick whichever makes the action run across the long axis of the screen.
 - **Frame the action with the goal near an edge** and the ball in the lower-middle part, leaving space above the scoreboard and below for the caption.
@@ -99,7 +99,7 @@ A small white ball with black pentagons, a round shadow that separates from it a
   minute: 22,
   home: { abbr: 'EAST B', score: 0, kit: SoccerKit.KITS.red,  gkKit?: {...} },
   away: { abbr: 'OX CTY', score: 1, kit: SoccerKit.KITS.blue },
-  camera: { x: 36, y: 11, zoom: 14, rotation: 90, tilt?: 0.84 },  // metres; y=0 = top goal line
+  camera: { x: 36, y: 11, zoom: 14, rotation: 90, tilt?: 0.56 },  // metres; y=0 = top goal line
   ball:   { x: 57, y: 8, z: 0, spin?: 0 },
   players: [ { team: 'home'|'away', x, y, role?: 'gk', pose?: 'idle'|'jog'|'run'|'keeper'|'celebrate',
                facing?: 'left'|'right', call?: true, marker?: true, skin?, hair? } ],
@@ -162,7 +162,7 @@ Rules for all of them:
 
 - No dark/neon/"premium dark" pitch: this style is **daylight, saturated, friendly**.
 - No realistic 3D models (the low-poly players are the approved 3D look), stick figures, or coloured-circle tokens for players.
-- No true perspective: keep the slight top-down tilt.
+- Don't go back to the flat top-down camera.
 - No thin/serif/rounded fonts: condensed bold slanted only.
 - Don't hide the goal or the ball's owner; every frame must be readable at phone size.
 - Don't copy real brands or team names from the reference (New Star Soccer, PocketGamer). Use the user's own names.
@@ -247,4 +247,6 @@ The user's player is customisable: hair style, hair colour, skin tone and boot c
 - **Layout gotchas:**
   - Keep the taker at least 2 m from the ball and off to one side. A taker standing directly behind the ball hides it.
   - `add(..., {exact:true})` skips the random jitter. Use it for walls and for anyone placed relative to the ball.
+- **Close-ups share the pitch's scene.** `DribbleChallenge` and `CornerPick` build a small situation and draw it with `SoccerKit.drawScene`, so they have the same camera, stadium and players.
+- **A lost duel must look lost.** In the dribble, `lane === defLane` means the defender took the ball and anything else means you are past him. Resolve skill rolls into the lanes before animating, never into the text alone.
 - New moment types go in `buildSituation` and `playOutcome`. Keep the moment readable above the panel; `liftForPanel` frames the ball and goal between the scoreboard and the top of the panel.

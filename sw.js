@@ -1,4 +1,4 @@
-const CACHE_NAME = "star-striker-v18-lowpoly";
+const CACHE_NAME = "star-striker-v19-angle";
 const ASSETS = [
   "./",
   "./index.html",

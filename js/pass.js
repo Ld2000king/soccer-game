@@ -80,7 +80,7 @@ class PassSwipe{
   // where a swipe sends the ball: the teammate it points at, or empty grass
   _read(v){
     const cam = this._cam(), b = this.sit.ball;
-    const o = cam.proj(b.x, b.y), g = cam.unproj(o.x+v.dx/v.len*100, o.y+v.dy/v.len*100);
+    const o = cam.proj(b.x, b.y), g = cam.unproj(o.x+v.dx/v.len*30, o.y+v.dy/v.len*30);
     const L = Math.hypot(g.x-b.x, g.y-b.y) || 1, ux = (g.x-b.x)/L, uy = (g.y-b.y)/L;
     let mate = null, best = Infinity;
     this.mates.forEach(m=>{
