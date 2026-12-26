@@ -55,6 +55,7 @@ class LookPreview{
     }
     const ctx = this.ctx;
     ctx.setTransform(dpr,0,0,dpr,0,0);
+    if(window.Arena3D && Arena3D.drawPortrait(ctx, W, H, dpr, { kit:this.getKit(), look:this.getLook(), pose:this.pose, yaw:this.yaw }, t)) return;
     const P = SoccerKit.PAL;
     for(let i=0;i<7;i++){
       ctx.fillStyle = i%2 ? P.grassA : P.grassB;

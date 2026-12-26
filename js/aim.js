@@ -19,9 +19,14 @@ function zonesAdjacent(a,b){
 }
 function clamp01(v){ return Math.max(0, Math.min(1, v)); }
 
+// the goal mouth on the canvas, in the real 7.32 × 2.44 proportion
+function goalRect(W, H){
+  const w = W-20, h = w*2.44/7.32, bottom = H*0.68;
+  return { left:10, top:bottom-h, bottom, w, h, m:w/7.32 };   // m: pixels per metre on the goal line
+}
 function zoneCenter(zone, W, H){
-  const colW = W/3, rowH = H*0.62/2; // goal mouth occupies top 62% of canvas
-  return { x: colW*(zone.col+0.5), y: rowH*(zone.row+0.5) + H*0.06 };
+  const g = goalRect(W, H);
+  return { x: g.left + g.w/3*(zone.col+0.5), y: g.top + g.h/2*(zone.row+0.5) };
 }
 
 class AimShootout{
@@ -83,11 +88,11 @@ class AimShootout{
     if(!v) return null;
     if(this.mode==="shoot"){
       if(v.dy > -24) return null;
-      const row = -v.dy > this.H*0.53 ? 0 : 1;
+      const row = -v.dy > this.H*0.48 ? 0 : 1;
       // follow the swipe's line from the ball up to that row's height
       const y = zoneCenter({ row, col:1 }, this.W, this.H).y;
       const x = this.W/2 + v.dx/-v.dy*(this.H-14-y);
-      const col = Math.max(0, Math.min(2, Math.floor(x/(this.W/3))));
+      const col = Math.max(0, Math.min(2, Math.floor((x-10)/((this.W-20)/3))));
       return AIM_ZONES.find(z=>z.row===row && z.col===col);
     }
     if(v.len < 24) return null;
@@ -191,6 +196,7 @@ class AimShootout{
     const step = (now)=>{
       const p = Math.min(1, (now-t0)/dur);
       const e = 1 - Math.pow(1-p, 3);
+      this.flight = { e, to:shotTarget, blocked, saved:shotZoneId===diveZoneId };
       this.ball.x = ballStart.x + (shotTarget.x-ballStart.x)*e;
       this.ball.y = ballStart.y + (shotTarget.y-ballStart.y)*e;
       this.keeper.x = keeperStart.x + (diveTarget.x-keeperStart.x)*e;
@@ -237,7 +243,7 @@ class AimShootout{
       g.fillStyle = "#fff"; g.fillText(i%2 ? "MATCHDAY" : "STAR STRIKER", x+W/6, boardY+boardH/2+1);
     }
     const grassTop = boardY+boardH;
-    for(let i=0, y=grassTop; y<H; i++, y+=16+i*3){
+    for(let i=0, y=grassTop; y<H; y+=16+i*3, i++){
       g.fillStyle = i%2 ? P.grassA : P.grassB; g.fillRect(0, y, W, 16+i*3+1);
     }
     g.fillStyle = SoccerKit.makeNoisePattern(g); g.fillRect(0, grassTop, W, H-grassTop);
@@ -248,19 +254,40 @@ class AimShootout{
     g.fillStyle = wg; g.fillRect(0, goalBottom, W, H-goalBottom);
     return (this._bg = c);
   }
-  _goalBottom(){ return this.H*0.62 + this.H*0.06; }
+  _goalBottom(){ return goalRect(this.W, this.H).bottom; }
 
   _draw(){
-    const ctx = this.ctx, W=this.W, H=this.H, t=this.t||0;
-    const goalBottom = this._goalBottom();
+    const ctx = this.ctx, W=this.W, H=this.H, t=this.t||0, zone = this._zoneFor(this.vec);
     ctx.setTransform(this.k,0,0,this.k,0,0);
+    const real = window.Arena3D && Arena3D.drawAim(ctx, W, H, this.k, this, t);
+    if(!real) this._drawFlat(ctx, W, H, t);
+
+    // the part of the goal the swipe is pointing at right now
+    if(zone){
+      const g = goalRect(W, H);
+      ctx.fillStyle = "rgba(255,236,90,.36)";
+      ctx.fillRect(g.left + zone.col*g.w/3, g.top + zone.row*g.h/2, g.w/3, g.h/2);
+    }
+
+    // the swipe itself, or a ghost of one until the first touch
+    if(this.phase==="idle"){
+      const from = this.mode==="shoot" ? this.ball : this.keeper;
+      if(this.vec) drawSwipeArrow(ctx, from, { x:from.x+this.vec.dx, y:from.y+this.vec.dy }, zone ? "#ffe13a" : "#cfd3d6");
+      else if(this.mode==="shoot") drawSwipeGhost(ctx, { x:W/2, y:H-30 }, { x:W/2, y:H*0.3 }, t);
+      else drawSwipeGhost(ctx, { x:W/2, y:from.y }, { x:W*(t%3.4<1.7 ? 0.18 : 0.82), y:from.y-14 }, t);
+    }
+  }
+
+  // the drawn goal, for devices without 3D
+  _drawFlat(ctx, W, H, t){
+    const goal = goalRect(W, H), goalBottom = goal.bottom, top = goal.top;
     ctx.clearRect(0,0,W,H);
     ctx.drawImage(this._backdrop(), 0, 0, W, H);
 
     // net: faint white back panel and a diamond mesh
-    ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.fillRect(5,5,W-10,goalBottom-5);
+    ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.fillRect(goal.left,top,goal.w,goal.h);
     ctx.save();
-    ctx.beginPath(); ctx.rect(5,5,W-10,goalBottom-5); ctx.clip();
+    ctx.beginPath(); ctx.rect(goal.left,top,goal.w,goal.h); ctx.clip();
     ctx.strokeStyle = "rgba(255,255,255,.5)"; ctx.lineWidth = 1;
     ctx.beginPath();
     for(let k=-goalBottom; k<W+goalBottom; k+=13){
@@ -270,20 +297,12 @@ class AimShootout{
     ctx.stroke();
     ctx.restore();
 
-    // the part of the goal the swipe is pointing at right now
-    const zone = this._zoneFor(this.vec);
-    if(zone){
-      const top = zone.row===0 ? 6 : H*0.37, bottom = zone.row===0 ? H*0.37 : goalBottom;
-      ctx.fillStyle = "rgba(255,236,90,.38)";
-      ctx.fillRect(zone.col*W/3, top, W/3, bottom-top);
-    }
-
     // posts and crossbar: dark shadow, then white
     ctx.lineCap = "round"; ctx.lineJoin = "round";
     ctx.strokeStyle = "rgba(0,0,0,.45)"; ctx.lineWidth = 8;
-    ctx.beginPath(); ctx.moveTo(6,goalBottom+2); ctx.lineTo(6,6); ctx.lineTo(W-4,6); ctx.lineTo(W-4,goalBottom+2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(12,goalBottom+2); ctx.lineTo(12,top+2); ctx.lineTo(W-8,top+2); ctx.lineTo(W-8,goalBottom+2); ctx.stroke();
     ctx.strokeStyle = "#fff"; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(4,goalBottom); ctx.lineTo(4,4); ctx.lineTo(W-4,4); ctx.lineTo(W-4,goalBottom); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(10,goalBottom); ctx.lineTo(10,top); ctx.lineTo(W-10,top); ctx.lineTo(W-10,goalBottom); ctx.stroke();
 
     this._drawKeeper(t);
     if(this.wall) this._drawWall(t);
@@ -294,14 +313,6 @@ class AimShootout{
     ctx.fillStyle = "rgba(0,25,0,.35)";
     ctx.beginPath(); ctx.ellipse(this.ball.x + 4, Math.min(H-4, this.ball.y + r + 2 + k*18), r*1.1, r*0.45, 0, 0, Math.PI*2); ctx.fill();
     SoccerKit.drawBallIcon(ctx, this.ball.x, this.ball.y, r, this.phase==="animating" ? t*14 : 0);
-
-    // the swipe itself, or a ghost of one until the first touch
-    if(this.phase==="idle"){
-      const from = this.mode==="shoot" ? this.ball : this.keeper;
-      if(this.vec) drawSwipeArrow(ctx, from, { x:from.x+this.vec.dx, y:from.y+this.vec.dy }, zone ? "#ffe13a" : "#cfd3d6");
-      else if(this.mode==="shoot") drawSwipeGhost(ctx, { x:W/2, y:H-30 }, { x:W/2, y:H*0.3 }, t);
-      else drawSwipeGhost(ctx, { x:W/2, y:from.y }, { x:W*(t%3.4<1.7 ? 0.18 : 0.82), y:from.y-14 }, t);
-    }
   }
 
   _wallFeet(){ return this.H*0.74; }

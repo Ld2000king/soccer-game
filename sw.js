@@ -1,4 +1,4 @@
-const CACHE_NAME = "star-striker-v19-angle";
+const CACHE_NAME = "star-striker-v20-arena";
 const ASSETS = [
   "./",
   "./index.html",
@@ -10,6 +10,8 @@ const ASSETS = [
   "./js/comic.js",
   "./js/lowpoly.js",
   "./js/lowpoly-pose.js",
+  "./js/arena.js",
+  "./js/arena-game.js",
   "./js/vendor/three.module.min.js",
   "./models/players.bin",
   "./js/pitch.js",

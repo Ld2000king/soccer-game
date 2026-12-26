@@ -94,6 +94,7 @@ class SwipePad{
   constructor(canvas, onKick){
     this.canvas = canvas; this.ctx = canvas.getContext("2d"); this.onKick = onKick;
     this.vec = null; this.shot = null; this.raf = null;
+    this.size = hiDpi(canvas);
   }
   start(){
     this.input = new SwipeInput(this.canvas, {
@@ -111,7 +112,15 @@ class SwipePad{
   }
   stop(){ cancelAnimationFrame(this.raf); if(this.input) this.input.stop(); }
   _draw(now){
-    const ctx = this.ctx, W = this.canvas.width, H = this.canvas.height, P = SoccerKit.PAL;
+    const ctx = this.ctx, { W, H, k:px } = this.size, P = SoccerKit.PAL;
+    ctx.setTransform(px, 0, 0, px, 0, 0);
+    if(window.Arena3D && Arena3D.drawPad(ctx, W, H, px, this.shot && { ...this.shot, k:Math.min(1, (now-this.shot.t0)/620) }, now/1000)){
+      const from = { x:W/2, y:H-26 };
+      if(this.shot) return;
+      if(this.vec) drawSwipeArrow(ctx, from, { x:from.x+this.vec.dx, y:from.y+this.vec.dy }, this.vec.dy < -24 ? "#ffe13a" : "#cfd3d6");
+      else drawSwipeGhost(ctx, { x:from.x, y:from.y-18 }, { x:from.x, y:26 }, now/1000);
+      return;
+    }
     for(let i=0;i<5;i++){ ctx.fillStyle = i%2 ? P.grassA : P.grassB; ctx.fillRect(0, H/5*i, W, H/5+1); }
     this.noise = this.noise || SoccerKit.makeNoisePattern(ctx);
     ctx.fillStyle = this.noise; ctx.fillRect(0, 0, W, H);

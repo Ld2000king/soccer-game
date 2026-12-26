@@ -236,7 +236,13 @@ The user's player is customisable: hair style, hair colour, skin tone and boot c
   - Joints and poses are in `js/lowpoly-pose.js`; colours and materials are in `skinFor` in `js/lowpoly.js`.
   - Extra `drawFigure` options: `yaw` (0 faces the viewer), `elev` (camera height), `num` (shirt number), `role`. On the pitch, `player.lookAt` turns a player toward a point.
   - `LowPolyPlayers.makePlayer(kit, look, o)` gives a player as a real 3D object for a three.js scene.
-- **3D stadiums (sketches, not in the game yet).** The user found 3D players on the 2D-drawn pitch ugly and wants the whole world in 3D. `js/arena.js` builds pitch, goals, crowd, light and four grounds (`local`, `classic`, `sea`, `bowl`, plus `night`); `sketches/stadiums.html` shows them. Waiting for the user's choice.
+- **The world is 3D.** `js/arena.js` builds the grounds (`local`, `classic`, `sea`, `bowl`, `night`): pitch, goals, crowd, light. `js/arena-game.js` (`window.Arena3D`) renders them with the match's players and paints the result into the game's 2D canvases, so HUD, swipes and captions stay 2D on top.
+  - `stadiumFor(home, away)` in `js/situation.js` picks the ground from the home club's rating and city. The world is built once at kick-off (`Arena3D.prepare`).
+  - The 3D camera is set from `SoccerKit.makeCamera`, so `proj()`/`unproj()` still fit the picture. The shoot/save close-up is placed on `goalRect()` in `js/aim.js`; change zones there only.
+  - Every `Arena3D.draw…` returns false when it can't draw, and the caller falls back to the flat drawing. Keep both paths working.
+  - `Arena3D.quality` lowers resolution, then shadow updates, and finally switches 3D off on phones that can't keep up. In headless tests set `quality.lock = true` and a small `quality.scale`.
+  - In a match only the stands and fans the cameras can see are built (`light`). A new camera angle may need `seen`/`keep` in `buildArena` widened.
+  - `sketches/stadiums.html` shows all the grounds from outside and from the match camera.
   - The approved sketch is `sketches/lowpoly-3d.html`; the first three candidates are in `sketches/characters-3d.html`.
 - **Moment types and who gets them** (`MatchController.weightsForPosition`):
   - `shoot`, `pass`, `dribble`, `defend`, `save`.

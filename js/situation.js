@@ -33,6 +33,17 @@ function situationTitle(sit){
   return SITUATION_TITLES[sit.type];
 }
 
+// Every club plays at a ground that fits it: small clubs on the neighbourhood pitch, clubs by
+// the sea at the beach stadium, the big ones in the arena, under lights when a strong side visits.
+const SEASIDE = ["Haifa", "Ashdod", "Netanya", "Marseille", "Nice", "Monaco", "Napoli", "Valencia", "San Seb.", "Brighton"];
+function stadiumFor(home, away){
+  if(home.rating < 58) return "local";
+  if(home.rating >= 80) return away && away.rating >= 78 ? "night" : "bowl";
+  if(SEASIDE.includes(home.city)) return "sea";
+  return home.rating <= 62 ? "local" : "classic";
+}
+const STADIUM_NAMES = { local:"במגרש השכונתי", classic:"באצטדיון", sea:"באצטדיון החוף", bowl:"בארנה הגדולה", night:"בארנה, תחת הזרקורים" };
+
 function _jit(v, r){ return v + (Math.random()*2-1)*r; }
 
 // A keeper wears his own colour, never either side's shirt: the house style's
@@ -217,6 +228,7 @@ function buildSituation(type, m, kits){
     sit.ball = { x: sit.attacker.x - 0.7, y: sit.attacker.y - 1, z: 0 };
     sit.markers.push({ type:"danger", at:[sit.ball.x, sit.ball.y] });
   }
+  sit.arena = stadiumFor(m.homeClub, m.awayClub);
   sit.hero.look = Career.playerLook();
   sit.me = me; sit.them = them; sit.flip = flip;
   return sit;
@@ -240,6 +252,7 @@ const SituationView = {
 
   show(sit){
     this._els();
+    if(window.Arena3D) Arena3D.prepare(sit.arena, sit.home.kit, sit.away.kit);
     this.sit = sit;
     this.tweens = [];
     sit.hudTop = Math.max(14, this.safeTop + 10);

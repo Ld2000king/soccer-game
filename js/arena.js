@@ -10,7 +10,7 @@ const rand = seed=>()=>{ seed = (seed+0x6d2b79f5)|0; let t = Math.imul(seed^(see
 export const STADIUMS = {
   local:   { name:"המגרש השכונתי", sky:["#58aef0", "#d8f0ff"], haze:"#cfe8f5", sun:"#fff0d2", sunAt:[-30, 52, 46], power:3.2 },
   classic: { name:"האצטדיון הקלאסי", sky:["#4ea4ec", "#dff2ff"], haze:"#d5eaf6", sun:"#ffedcc", sunAt:[-34, 58, 44], power:3.2 },
-  sea:     { name:"אצטדיון החוף", sky:["#4a86d8", "#ffd3a0"], haze:"#ffd9b0", sun:"#ffc887", sunAt:[-58, 34, 30], power:3.7 },
+  sea:     { name:"אצטדיון החוף", sky:["#4a86d8", "#ffd3a0"], haze:"#ffd9b0", sun:"#ffd8a6", sunAt:[-58, 34, 30], power:3.7 },
   bowl:    { name:"הארנה הגדולה", sky:["#3f9bea", "#e4f5ff"], haze:"#d9ecf8", sun:"#fff1d8", sunAt:[-26, 62, 40], power:3.2 },
   night:   { name:"הארנה בלילה", sky:["#0a1238", "#2c4a8c"], haze:"#22386e", sun:"#eaf2ff", sunAt:[-24, 60, 48], power:3.5, night:true },
 };
@@ -19,7 +19,7 @@ export const STADIUMS = {
 class Build{
   constructor(seed = 1){ this.p = []; this.c = []; this.r = rand(seed); this.cache = new Map(); }
   rgb(c){ let v = this.cache.get(c); if(!v){ const q = new THREE.Color(c); this.cache.set(c, v = [q.r, q.g, q.b]); } return v; }
-  tri(a, b, c, col, vary = .05){ const q = this.rgb(col), k = 1+(this.r()-.5)*2*vary; this.p.push(...a, ...b, ...c); for(let i=0;i<3;i++) this.c.push(q[0]*k, q[1]*k, q[2]*k); }
+  tri(a, b, c, col, vary = .05){ if(this.keep && !this.keep((a[0]+b[0]+c[0])/3, (a[2]+b[2]+c[2])/3)) return; const q = this.rgb(col), k = 1+(this.r()-.5)*2*vary; this.p.push(...a, ...b, ...c); for(let i=0;i<3;i++) this.c.push(q[0]*k, q[1]*k, q[2]*k); }
   quad(a, b, c, d, col, vary){ this.tri(a, b, c, col, vary); this.tri(a, c, d, col, vary); }
   geo(g, col, { at = [0,0,0], rot, scale, vary = .06 } = {}){
     g = g.index ? g.toNonIndexed() : g;
@@ -58,7 +58,8 @@ function sweep(B, path, prof, col, { vary = .05, pleat = 0, caps = false } = {})
 
 // ---------- crowd ----------
 class Crowd{
-  constructor(kits, seed = 5){ this.r = rand(seed); this.kits = kits; this.list = []; }
+  // seen(x, z): in the game only the fans a camera can see are made
+  constructor(kits, seen, seed = 5){ this.seen = seen; this.r = rand(seed); this.kits = kits; this.list = []; }
   // rows of fans on a tier; fill 0..1
   seat(path, d, h, fill, away){
     let run = 0;
@@ -68,22 +69,28 @@ class Crowd{
         const u = (k+.5+(this.r()-.5)*.25)/n; run += len/n;
         if(run%15 < 1.3 || this.r() > fill) continue;               // aisles and empty seats
         const x = a[0]+(b[0]-a[0])*u, z = a[2]+(b[2]-a[2])*u, nx = path[i].nx+(path[i+1].nx-path[i].nx)*u, nz = path[i].nz+(path[i+1].nz-path[i].nz)*u;
+        if(this.seen && !this.seen(x, z)) continue;
         this.list.push({ x, y:h, z, yaw:Math.atan2(-nx, -nz)+(this.r()-.5)*.5, away: away && away(x, z) });
       }
     }
   }
-  meshes(mat){
-    const n = this.list.length, r = this.r, B = new Build(3), g = new THREE.Group();
-    const torso = new THREE.CylinderGeometry(.17, .25, .62, 6).toNonIndexed(); torso.scale(1.12, 1, .75); torso.translate(0, .42, 0);
-    const arms = new Build(4); for(const s of [-1, 1]) arms.bar([s*.2, .66, 0], [s*.36, 1.24, .08], .055, "#ffffff", 4);
+  // light: fewer faces per fan. part 0 or 1 is every other fan, so the two halves can move apart
+  meshes(mat, light, part){
+    const list = part==null ? this.list : this.list.filter((_, i)=> i%2===part), n = list.length, r = this.r, B = new Build(3), g = new THREE.Group();
+    const torso = new THREE.CylinderGeometry(.17, .25, .62, light ? 4 : 6, 1, light).toNonIndexed(); torso.scale(1.12, 1, .75); torso.translate(0, .42, 0);
+    const arms = new Build(4); for(const s of [-1, 1]) arms.bar([s*.2, .66, 0], [s*.36, 1.24, .08], .055, "#ffffff", light ? 3 : 4);
     const head = new THREE.IcosahedronGeometry(.165, 0); head.translate(0, .92, .01);
-    const hair = new THREE.IcosahedronGeometry(.175, 0); hair.scale(1, .8, 1); hair.translate(0, .985, -.035);
+    let hair = new THREE.IcosahedronGeometry(.178, 0);
+    if(light){ // only the top half of the hair can be seen
+      const a = hair.attributes.position.array, keep = []; for(let i=0;i<a.length;i+=9) if(a[i+1]+a[i+4]+a[i+7] > .02) keep.push(...a.slice(i, i+9));
+      hair = new THREE.BufferGeometry(); hair.setAttribute("position", new THREE.Float32BufferAttribute(keep, 3)); }
+    hair.scale(1, .8, 1); hair.translate(0, .985, -.035);
     const make = (geo, count)=>{ if(!geo.attributes.normal) geo.computeVertexNormals(); const m = new THREE.InstancedMesh(geo, mat, Math.max(1, count)); m.count = count; m.receiveShadow = true; m.frustumCulled = false; g.add(m); return m; };
-    const up = this.list.map(()=> r() < .2), flat = q=>{ const f = q.index ? q.toNonIndexed() : q; f.computeVertexNormals(); return f; };
+    const up = list.map(()=> r() < .2), flat = q=>{ const f = q.index ? q.toNonIndexed() : q; f.computeVertexNormals(); return f; };
     const bodies = make(flat(torso), n), heads = make(flat(head), n), hairs = make(flat(hair), n), raised = make(arms.mesh(mat).geometry.deleteAttribute("color"), up.filter(Boolean).length);
     const o = new THREE.Object3D(), c = new THREE.Color(), skin = ["#f2caa4", "#e3a97f", "#c0864f", "#8a5530", "#5a3822"], hc = ["#2a2019", "#4a3021", "#1e1611", "#7a5230", "#c99a4a", "#9a9a9a"];
     const pick = a=> a[(r()*a.length)|0]; let u = 0;
-    this.list.forEach((f, i)=>{
+    list.forEach((f, i)=>{
       const k = f.away ? this.kits.away : this.kits.home, s = .92+r()*.2, tone = .82+r()*.26;
       const shirt = r() < .62 ? (r() < .8 ? k.shirt : k.trim) : pick(["#ffffff", "#e8e8ea", "#30343c", "#4d6b8f", "#c9c2b4", "#7b3b3b"]);
       o.position.set(f.x, f.y+(up[i] ? .1 : 0), f.z); o.rotation.set(0, f.yaw, 0); o.scale.setScalar(s); o.updateMatrix();
@@ -95,7 +102,7 @@ class Crowd{
 }
 
 // ---------- pitch ----------
-function pitch(group, r, mat){
+function pitch(group, r, mat, light){
   const B = new Build(11), A = "#74b83c", D = "#5da531", edge = "#3f9322";
   const cell = 1.75, x0 = -HW-7, nx = Math.ceil((HW*2+14)/cell), z0 = -5.25*2, nz = Math.ceil((L+21)/cell);
   const P = []; for(let j=0;j<=nz;j++) for(let i=0;i<=nx;i++) P.push([x0+i*cell+(i%nx ? (r()-.5)*.9 : 0), 0, z0+j*cell+(j%3 ? (r()-.5)*.8 : 0)]);
@@ -119,9 +126,11 @@ function pitch(group, r, mat){
   arc(-HW, 0, 1, 0, Math.PI/2); arc(HW, 0, 1, Math.PI/2, Math.PI); arc(HW, L, 1, Math.PI, Math.PI*1.5); arc(-HW, L, 1, Math.PI*1.5, TAU);
   group.add(C.mesh(std({ roughness:.95, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 }), { cast:false }));
   // tufts catch the light and break up the flat ground
-  const blade = new THREE.ConeGeometry(.05, .2, 3).toNonIndexed(); blade.translate(0, .08, 0); blade.computeVertexNormals();
-  const n = 22000, T = new THREE.InstancedMesh(blade, std({ vertexColors:false }), n), o = new THREE.Object3D(), c = new THREE.Color();
-  for(let i=0;i<n;i++){ const x = (r()-.5)*(HW*2+12), z = -9+r()*62; o.position.set(x, 0, z); o.rotation.set((r()-.5)*.7, r()*TAU, (r()-.5)*.7); o.scale.set(1+r(), .5+r()*.75, 1+r()); o.updateMatrix(); T.setMatrixAt(i, o.matrix); T.setColorAt(i, c.set(Math.floor((z-z0)/5.25)%2 ? A : D).multiplyScalar(.93+r()*.2)); }
+  // three thin blades fanning out, lit like the ground they stand on
+  const blade = new THREE.BufferGeometry(), bp = []; for(const [a, tilt, h] of [[0, .07, .15], [2.1, .09, .12], [4.2, .05, .17]]){ const s = Math.sin(a), q = Math.cos(a); const l = [-q*.018, 0, s*.018], r2 = [q*.018, 0, -s*.018], t = [s*tilt, h, q*tilt]; bp.push(...l, ...r2, ...t, ...r2, ...l, ...t); }   // both sides, so neither goes dark
+  blade.setAttribute("position", new THREE.Float32BufferAttribute(bp, 3)); blade.setAttribute("normal", new THREE.Float32BufferAttribute(bp.map((_, i)=> i%3===1 ? 1 : 0), 3));
+  const n = light ? 6500 : 22000, T = new THREE.InstancedMesh(blade, new THREE.MeshLambertMaterial(), n), o = new THREE.Object3D(), c = new THREE.Color();
+  for(let i=0;i<n;i++){ const x = (r()-.5)*(HW*2+12), z = -9+r()*(light ? 50 : 62); o.position.set(x, 0, z); o.rotation.set((r()-.5)*.7, r()*TAU, (r()-.5)*.7); o.scale.set(1+r(), .5+r()*.75, 1+r()); o.updateMatrix(); T.setMatrixAt(i, o.matrix); T.setColorAt(i, c.set(Math.floor((z-z0)/5.25)%2 ? A : D).multiplyScalar(1+r()*.3)); }
   T.receiveShadow = true; group.add(T);
 }
 
@@ -136,10 +145,10 @@ export function makeGoal(){
   face([-x, 0, -d], [2*x, 0, 0], [0, h-.12, d-top], 44, 16, .22); face([-x, h, 0], [2*x, 0, 0], [0, -.12, -top], 44, 6, .05);
   for(const s of [-1, 1]){ face([s*x, 0, 0], [0, 0, -d], [0, h-.12, 0], 1, 1, 0); p.length -= 6; for(let i=0;i<12;i++) for(let k=0;k<14;k++){ const lim = b=> -d+(d-top)*b, q = (a, b)=>[s*x, b*(h-.06), lim(b)*a], A = i/12, A1 = (i+1)/12, Q = k/14, Q1 = (k+1)/14; p.push(...((i+k)%2 ? [...q(A, Q), ...q(A1, Q1)] : [...q(A1, Q), ...q(A, Q1)])); } }
   const n = new THREE.BufferGeometry(); n.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.add(new THREE.LineSegments(n, new THREE.LineBasicMaterial({ color:"#ffffff", transparent:true, opacity:.85 })));
-  return g;
+  g.net = g.children[1]; return g;
 }
 export function makeBall(r = .2){
-  const g = new THREE.IcosahedronGeometry(r, 4).toNonIndexed(), p = g.attributes.position, t = (1+Math.sqrt(5))/2, c = [], V = new THREE.Vector3(), q = new THREE.Vector3();
+  const g = new THREE.IcosahedronGeometry(r, 4), p = g.attributes.position, t = (1+Math.sqrt(5))/2, c = [], V = new THREE.Vector3(), q = new THREE.Vector3();
   const tips = []; for(const a of [-1, 1]) for(const b of [-t, t]) tips.push([0, a, b], [a, b, 0], [b, 0, a]); const T = tips.map(v=> new THREE.Vector3(...v).normalize());
   for(let i=0;i<p.count;i+=3){ q.set(0, 0, 0); for(let k=0;k<3;k++) q.add(V.fromBufferAttribute(p, i+k)); q.normalize(); const k = Math.max(...T.map(v=> v.dot(q))) > .945 ? .025 : .93; for(let m=0;m<9;m++) c.push(k); }
   g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, std({ roughness:.4 })); m.castShadow = true; return m;
@@ -156,7 +165,7 @@ function boardMaterial(text, bg, glow){
 }
 function boards(group, B, { gap = 4.2, colors = ["#c8161d", "#1d3fb8", "#10306e"], glow = .15 }){
   const T = ["STAR STRIKER", "MATCHDAY", "GOAL!"], len = 8.5;
-  const run = (n, at, ry)=>{ for(let i=0;i<n;i++){ const [x, z] = at((i-(n-1)/2)*len), m = new THREE.Mesh(new THREE.PlaneGeometry(len-.12, 1.05), boardMaterial(T[i%3], colors[i%colors.length], glow)); m.position.set(x, .6, z); m.rotation.y = ry; m.receiveShadow = true; group.add(m);
+  const run = (n, at, ry)=>{ for(let i=0;i<n;i++){ const [x, z] = at((i-(n-1)/2)*len); if(B.keep && !B.keep(x, z)) continue; const m = new THREE.Mesh(new THREE.PlaneGeometry(len-.12, 1.05), boardMaterial(T[i%3], colors[i%colors.length], glow)); m.position.set(x, .6, z); m.rotation.y = ry; m.receiveShadow = true; group.add(m);
       B.geo(new THREE.BoxGeometry(len-.06, 1.15, .16), "#23272f", { at:[x-Math.sin(ry)*.1, .59, z-Math.cos(ry)*.1], rot:[0, ry, 0], vary:.02 }); } };
   run(9, a=>[a, -gap], 0); run(9, a=>[a, L+gap], Math.PI); run(13, a=>[-HW-gap, L/2+a], Math.PI/2); run(13, a=>[HW+gap, L/2+a], -Math.PI/2);
 }
@@ -271,20 +280,29 @@ const GROUNDS = {
     return { extra:g=>{ screen(g, B, kits, 0, top-3.9, -8-b.d*.42, 0, 15); } };
   },
 };
-// the big screen
+// the big screen: group.userData.show(home, away, minute) writes the real score on it
 function screen(group, B, kits, x, y, z, ry, w){
   const c = document.createElement("canvas"); c.width = 640; c.height = 256; const g = c.getContext("2d");
-  g.fillStyle = "#0d1530"; g.fillRect(0, 0, 640, 256); g.fillStyle = kits.home.shirt; g.fillRect(0, 0, 190, 256); g.fillStyle = kits.away.shirt; g.fillRect(450, 0, 190, 256);
-  g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "700 130px Oswald, Rubik, sans-serif"; g.strokeStyle = "rgba(0,0,0,.45)"; g.lineWidth = 14; for(const X of [95, 545]){ g.strokeText("0", X, 134); g.fillText("0", X, 134); } g.font = "700 86px Oswald, Rubik, sans-serif"; g.fillText("22:14", 320, 104); g.font = "700 34px Oswald, sans-serif"; g.fillStyle = "#ffe13a"; g.fillText("STAR STRIKER", 320, 196);
+  const write = (home, away, minute)=>{
+    g.fillStyle = "#0d1530"; g.fillRect(0, 0, 640, 256); g.fillStyle = kits.home.shirt; g.fillRect(0, 0, 190, 256); g.fillStyle = kits.away.shirt; g.fillRect(450, 0, 190, 256);
+    g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.direction = "ltr"; g.font = "700 130px Oswald, Rubik, sans-serif"; g.strokeStyle = "rgba(0,0,0,.45)"; g.lineWidth = 14;
+    for(const [v, X] of [[home, 95], [away, 545]]){ g.strokeText(v, X, 134); g.fillText(v, X, 134); }
+    g.font = "700 96px Oswald, Rubik, sans-serif"; g.fillText(minute+"'", 320, 104); g.font = "700 34px Oswald, sans-serif"; g.fillStyle = "#ffe13a"; g.fillText("STAR STRIKER", 320, 196);
+  };
+  write(0, 0, 1);
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w*.4), new THREE.MeshBasicMaterial({ map })); m.position.set(x, y, z); m.rotation.y = ry; group.add(m);
+  const more = group.userData.show; group.userData.show = (...a)=>{ write(...a); map.needsUpdate = true; if(more) more(...a); };
   B.geo(new THREE.BoxGeometry(w+.7, w*.4+.7, .5), "#20252e", { at:[x-Math.sin(ry)*.32, y, z-Math.cos(ry)*.32], rot:[0, ry, 0] }); if(y < 15) for(const s of [-1, 1]) B.bar([x+Math.cos(ry)*s*w*.35, 0, z-Math.sin(ry)*s*w*.35-.4], [x+Math.cos(ry)*s*w*.35, y, z-Math.sin(ry)*s*w*.35-.4], .2, "#59616c", 5);
 }
 
 // Builds one ground: kits = { home, away } full strips. Returns { group, scene set-up, fans }.
-export function buildArena(id, kits, gl){
-  const look = STADIUMS[id], scene = new THREE.Scene(), group = new THREE.Group(), r = rand(77), B = new Build(7), G = new Build(8), crowd = new Crowd(kits), mat = std();
+export function buildArena(id, kits, gl, light = false){
+  const look = STADIUMS[id], scene = new THREE.Scene(), group = new THREE.Group(), r = rand(77), B = new Build(7), G = new Build(8), mat = std();
+  // the match cameras look at the goal end or across the pitch from the right, never back up it
+  const crowd = new Crowd(kits, light && ((x, z)=> z < 1 || (x < 0 ? z < 46 : z < 14)));
+  if(light) B.keep = G.keep = (x, z)=> z < 1 || (x < 36 ? z < 80 : z < 34);
   const night = new THREE.Color("#0a1230"), dim = c=> look.night ? "#"+new THREE.Color(c).lerp(night, .8).getHexString() : c;
-  pitch(group, r, mat);
+  pitch(group, r, mat, light);
   const g = new Build(9), base = id==="sea" ? "#e6cf9f" : id==="local" ? "#8fb35a" : "#9aa3ab";
   g.quad([-420, -.06, id==="sea" ? -27 : -420], [420, -.06, id==="sea" ? -27 : -420], [420, -.06, 420], [-420, -.06, 420], id==="sea" ? "#d9c08d" : id==="local" ? "#9aba63" : dim("#8db35c"), .02);
   g.quad([-62, -.03, -34], [62, -.03, -34], [62, -.03, L+34], [-62, -.03, L+34], dim(base), .02); group.add(g.mesh(mat, { cast:false }));
@@ -294,19 +312,21 @@ export function buildArena(id, kits, gl){
   for(const x of [-HW, HW]) for(const z of [0, L]){ B.bar([x, 0, z], [x, 1.6, z], .035, "#ffffff", 5); B.tri([x, 1.6, z], [x, 1.1, z], [x+.75, 1.38, z+.12], "#ff3b30", .02); }
   for(const z of [L/2-9, L/2+9]){ B.box(-HW-3.2, 0, z, 1.6, .5, 7, kits.home.shirt); sweep(B, line(-HW, z-3.6, -HW, z+3.6, -1, 0, 2), [[2, 2.1], [3.6, 2.2], [4.1, 0]], "#dfe9f0", { vary:.03, caps:"#c6d2db" }); }
   if(out.extra) out.extra(group);
-  group.add(B.mesh(mat)); group.add(crowd.meshes(new THREE.MeshStandardMaterial({ roughness:.85, side:THREE.DoubleSide })));
+  // under floodlights the stands sit in the dark and the pitch shines
+  const solid = B.mesh(look.night ? std({ color:"#6f7db4" }) : mat), fanMat = new THREE.MeshStandardMaterial({ roughness:.85, side:THREE.DoubleSide, color:look.night ? "#7c89bd" : "#ffffff" }), fanGroups = light ? [crowd.meshes(fanMat, true, 0), crowd.meshes(fanMat, true, 1)] : [crowd.meshes(fanMat)];
+  group.add(solid, ...fanGroups);
   if(G.p.length) group.add(G.mesh(new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.DoubleSide, toneMapped:false }), { cast:false, receive:false }));
   clouds(group, r, look.night);
-  for(const back of [false, true]){ const goal = makeGoal(); if(back){ goal.position.z = L; goal.rotation.y = Math.PI; } group.add(goal); }
+  let net = null; for(const back of light ? [false] : [false, true]){ const goal = makeGoal(); net = net || goal.net; if(back){ goal.position.z = L; goal.rotation.y = Math.PI; } group.add(goal); }
   scene.add(group);
   // sky, haze and light
   { const s = new THREE.SphereGeometry(900, 24, 24), p = s.attributes.position, c = [], a = new THREE.Color(), hi = new THREE.Color(look.sky[0]), lo = new THREE.Color(look.sky[1]); for(let i=0;i<p.count;i++){ const k = Math.min(1, Math.max(0, p.getY(i)/900*2.1)); a.copy(lo).lerp(hi, Math.pow(k, .75)); c.push(a.r, a.g, a.b); } s.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); const sky = new THREE.Mesh(s, new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.BackSide, fog:false, toneMapped:false })); scene.add(sky); }
   scene.fog = new THREE.Fog(look.haze, 120, look.night ? 520 : 620);
-  const sun = new THREE.DirectionalLight(look.sun, look.power); sun.position.set(...look.sunAt).add(new THREE.Vector3(0, 0, 20)); sun.target.position.set(0, 0, 20); sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left:-58, right:58, top:58, bottom:-58, near:1, far:190 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; sun.shadow.radius = 2.5; scene.add(sun, sun.target);
+  const sun = new THREE.DirectionalLight(look.sun, look.power); sun.position.set(...look.sunAt).add(new THREE.Vector3(0, 0, light ? 16 : 20)); sun.target.position.set(0, 0, light ? 16 : 20); sun.castShadow = true;
+  sun.shadow.mapSize.setScalar(light ? 2048 : 4096); const reach = light ? 34 : 58; Object.assign(sun.shadow.camera, { left:-reach, right:reach, top:reach, bottom:-reach, near:1, far:190 }); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; sun.shadow.radius = 2.5; scene.add(sun, sun.target);
   const rim = new THREE.DirectionalLight(look.night ? "#8fb4ff" : "#a9dcff", look.night ? 1.6 : 1.1); rim.position.set(30, 26, -34); scene.add(rim);
   { const e = new THREE.Scene(), s = new THREE.SphereGeometry(10, 24, 16), p = s.attributes.position, c = [], a = new THREE.Color(), hi = new THREE.Color(look.night ? "#4a63a8" : look.sky[0]), mid = new THREE.Color(look.night ? "#8fa6d8" : "#fbf3e2"), low = new THREE.Color(look.night ? "#4c6b52" : "#a8ad78"); for(let i=0;i<p.count;i++){ const y = p.getY(i)/10; a.copy(mid).lerp(y>0 ? hi : low, Math.min(1, Math.abs(y)*1.8)); c.push(a.r, a.g, a.b); } s.setAttribute("color", new THREE.Float32BufferAttribute(c, 3)); e.add(new THREE.Mesh(s, new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.BackSide }))); const pm = new THREE.PMREMGenerator(gl); scene.environment = pm.fromScene(e, .03).texture; scene.environmentIntensity = look.night ? .55 : .72; pm.dispose(); }
-  return { scene, group, fans:crowd.list.length, look };
+  return { scene, group, sun, net, fanGroups, solid, fans:crowd.list.length, look };
 }
 
 // The game's camera: looks at (x, y) on the pitch with `zoom` px per metre there (see makeCamera in js/pitch.js).

@@ -68,9 +68,12 @@ const MatchController = {
 
     const log = $("#match-log");
     log.innerHTML = "";
-    this._logEvent("הקהל מתמלא באצטדיון... עומדים להתחיל!");
+    const ground = stadiumFor(homeClub, awayClub);
+    this._logEvent(`הקהל מתמלא ${STADIUM_NAMES[ground]}... עומדים להתחיל!`);
 
     showScreen("screen-match");
+    // build tonight's stadium now, while the log is still quiet
+    if(window.Arena3D){ const k = matchKits(Career.myClub(), myIsHome ? awayClub : homeClub); setTimeout(()=> Arena3D.prepare(ground, myIsHome ? k.mine : k.theirs, myIsHome ? k.theirs : k.mine), 250); }
 
     // ---- build event timeline ----
     const heroRating = Career.overall() + p.reputation/4;

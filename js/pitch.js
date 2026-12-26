@@ -364,9 +364,9 @@
 
   // ---------- players ----------
   // Chunky, big-head, flat-shaded figure seen from above/front. Feet at (sx, sy).
-  function drawPlayer(ctx, cam, p, kit, t, look, sit) {
+  // What a player is doing this frame: his entry plus the pose and direction his movement implies.
+  function motion(cam, p, t, sit) {
     const pt = cam.proj(p.x, p.y, 0);
-    const H = 1.8 * pt.s * cam.up * 1.62; // exaggerated size — players read as characters, not dots
     let options = p;
     if (sit && !p.view) {
       // Turn toward the ball. An outfield ball carrier looks toward the goal.
@@ -395,7 +395,12 @@
       options.yaw = p._yaw;
       if (speed > 1.6 && !p.lean && (p.pose === 'idle' || p.pose === 'jog' || !p.pose)) options.pose = speed > 3.2 ? 'run' : 'jog';
     }
-    drawFigure(ctx, pt.x, pt.y, H, kit, look, options, t);
+    return options;
+  }
+  function drawPlayer(ctx, cam, p, kit, t, look, sit) {
+    const pt = cam.proj(p.x, p.y, 0);
+    const H = 1.8 * pt.s * cam.up * 1.62; // exaggerated size — players read as characters, not dots
+    drawFigure(ctx, pt.x, pt.y, H, kit, look, motion(cam, p, t, sit), t);
   }
 
   // Screen-space figure, feet at (sx, sy), H px tall. Also used by the close-up minigames.
@@ -828,10 +833,45 @@
   // close-ups with it too. W×H are canvas units at dpr device pixels each; returns the camera.
   let st = null, stKey = '';
   const still = new WeakMap();
+  // Everyone in a situation with his kit, look and number. Other players get a stable random
+  // look; yours arrives as p.look.
+  function roster(sit) {
+    const r = rng(99);
+    return sit.players.map((p, i) => {
+      const team = sit[p.team], kit = p.role === 'gk' ? (team.gkKit || KITS.keeper) : team.kit;
+      const rs = PAL.skin[(r() * PAL.skin.length) | 0], rh = PAL.hair[(r() * PAL.hair.length) | 0], rt = NPC_STYLES[(r() * NPC_STYLES.length) | 0];
+      if (p.num == null) p.num = p.role === 'gk' ? 1 : p === sit.hero ? 10 : [2, 3, 4, 5, 6, 7, 8, 9, 11][i % 9];
+      return { p, kit, look: p.look || { skin: p.skin || rs, hair: p.hair || rh, style: p.style || rt, beard: (p.style || rt) === 'bald' } };
+    });
+  }
+
   function drawScene(ctx, W, H, dpr, sit, t) {
+    const cam = makeCamera(W, H, sit.camera);
+    // the 3D stadium (js/arena-game.js) when it is there, the drawn one otherwise
+    if (global.Arena3D && global.Arena3D.drawScene(ctx, W, H, dpr, sit, t, cam)) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      for (const p of sit.players) if (p.marker || p.call) {
+        const q = cam.proj(p.x, p.y, 2.95), m = Math.max(5, q.s * 0.28), y = q.y + Math.sin(t * 5) * 2;
+        if (p.marker) {
+          ctx.fillStyle = p.marker === true ? '#ffe13a' : p.marker; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(q.x - m, y - m * 1.35); ctx.lineTo(q.x + m, y - m * 1.35); ctx.lineTo(q.x, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        if (p.call) drawCallBubble(ctx, q.x + q.s * 0.6, q.y - q.s * 0.3, Math.max(14, q.s), t);
+      }
+    } else drawSceneFlat(ctx, W, H, dpr, sit, t, cam);
+
+    // the live swipe sits above the players, starting at the ball
+    const sw = (sit.markers || []).find((m) => m.type === 'swipe');
+    if (sw && sit.ball) {
+      const o = cam.proj(sit.ball.x, sit.ball.y);
+      global.drawSwipeArrow(ctx, o, { x: o.x + sw.dx, y: o.y + sw.dy }, sw.ok ? '#ffe13a' : '#cfd3d6');
+    }
+    return cam;
+  }
+
+  function drawSceneFlat(ctx, W, H, dpr, sit, t, cam) {
     const key = sit.home.kit.shirt + sit.away.kit.shirt;
     if (key !== stKey) { st = { noise: makeNoisePattern(ctx), crowd: makeCrowdTile(sit.home.kit, sit.away.kit) }; stKey = key; }
-    const cam = makeCamera(W, H, sit.camera);
 
     // While the camera rests, the pitch and stadium are drawn once and reused
     const c = sit.camera, key2 = [stKey, W, H, dpr, c.x.toFixed(2), c.y.toFixed(2), c.zoom, c.rotation, c.tilt, (c.screenY || 0).toFixed(4), sit.boards].join();
@@ -852,26 +892,9 @@
     items.push({ y: cam.proj(34, -1).y, draw: () => drawGoal(ctx, cam, true, t, sit.netRipple && sit.netRipple.top) });
     items.push({ y: cam.proj(34, PITCH.L + 1).y, draw: () => drawGoal(ctx, cam, false, t, sit.netRipple && sit.netRipple.bottom) });
     for (const [fx, fy] of [[0, 0], [PITCH.W, 0], [0, PITCH.L], [PITCH.W, PITCH.L]]) items.push({ y: cam.proj(fx, fy).y, draw: () => drawCornerFlag(ctx, cam, fx, fy, t) });
-    const r = rng(99);
-    for (const p of sit.players) {
-      const team = sit[p.team];
-      const kit = p.role === 'gk' ? (team.gkKit || KITS.keeper) : team.kit;
-      // every other player gets a stable random look; yours arrives as p.look
-      const rs = PAL.skin[(r() * PAL.skin.length) | 0], rh = PAL.hair[(r() * PAL.hair.length) | 0], rt = NPC_STYLES[(r() * NPC_STYLES.length) | 0];
-      const look = p.look || { skin: p.skin || rs, hair: p.hair || rh, style: p.style || rt, beard: (p.style || rt) === 'bald' };
-      if (p.num == null) p.num = p.role === 'gk' ? 1 : p === sit.hero ? 10 : [2, 3, 4, 5, 6, 7, 8, 9, 11][sit.players.indexOf(p) % 9];
-      if (cam.turn(p.x, p.y).ry < cam.near) items.push({ y: cam.proj(p.x, p.y).y, draw: () => drawPlayer(ctx, cam, p, kit, t, look, sit) });
-    }
+    for (const { p, kit, look } of roster(sit)) if (cam.turn(p.x, p.y).ry < cam.near) items.push({ y: cam.proj(p.x, p.y).y, draw: () => drawPlayer(ctx, cam, p, kit, t, look, sit) });
     if (sit.ball) items.push({ y: cam.proj(sit.ball.x, sit.ball.y).y + 0.1, draw: () => drawBall(ctx, cam, sit.ball, t) });
     items.sort((a, b) => a.y - b.y).forEach((i) => i.draw());
-
-    // the live swipe sits above the players, starting at the ball
-    const sw = (sit.markers || []).find((m) => m.type === 'swipe');
-    if (sw && sit.ball) {
-      const o = cam.proj(sit.ball.x, sit.ball.y);
-      global.drawSwipeArrow(ctx, o, { x: o.x + sw.dx, y: o.y + sw.dy }, sw.ok ? '#ffe13a' : '#cfd3d6');
-    }
-    return cam;
   }
 
   // ---------- renderer ----------
@@ -892,6 +915,6 @@
 
   global.SoccerKit = {
     createRenderer, drawScene, makeCamera, KITS, PAL, PITCH, drawBanner, drawScoreboard, shade,
-    drawFigure, drawBust, drawHead, drawBallIcon, drawCallBubble, makeNoisePattern, normKit, slantText, FONT, rng,
+    drawFigure, drawBust, drawHead, motion, roster, drawBallIcon, drawCallBubble, makeNoisePattern, normKit, slantText, FONT, rng,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
