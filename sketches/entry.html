@@ -1,0 +1,121 @@
+<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>סקיצות למסך הכניסה</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#1b1f27;font-family:Rubik,Arial,sans-serif;display:flex;flex-wrap:wrap;gap:24px;padding:24px}
+.p{position:relative;width:390px;height:844px;overflow:hidden;color:#fff;flex:none}
+.p canvas{position:absolute;inset:0;width:100%;height:100%}
+.p>*{position:absolute}
+.t{direction:ltr;font-family:Oswald,'Arial Narrow',sans-serif;font-weight:700;line-height:.95;text-transform:uppercase;white-space:nowrap}
+.b{border:0;font:900 20px Rubik,Arial;color:#143300;background:linear-gradient(#b8f04a,#6fc41c);box-shadow:inset 0 2px 0 rgba(255,255,255,.55),0 4px 0 #3d7a08;border-radius:14px;height:60px;display:flex;align-items:center;justify-content:center}
+.q{border:0;background:none;color:#fff;font:700 17px Rubik,Arial;height:48px;display:flex;align-items:center;justify-content:center}
+.who{font:500 15px/1.4 Rubik,Arial}
+.who b{font-weight:900;font-size:19px;display:block}
+/* 1 tunnel */
+#tunnel .t{left:0;right:0;top:64px;text-align:center;font-size:76px;transform:skewX(-8deg);text-shadow:0 4px 0 rgba(4,10,30,.7)}
+#tunnel .t i{font-style:normal;color:#ffd21a}
+#tunnel .sh{inset:auto 0 0;height:330px;background:linear-gradient(transparent,#050a18 62%)}
+/* 2 cover */
+#cover{background:#1c3fb0}
+#cover .t{left:0;right:0;text-align:center;color:#ffd21a;transform-origin:50% 0}
+#cover .band{inset:auto 0 0;height:196px;background:#ffd21a}
+#cover .q{color:#12256b}#cover .b{color:#fff;background:#12256b;box-shadow:none;border-radius:0}
+#cover .who{color:#12256b}
+/* 3 kick */
+#kick .t{left:0;right:0;top:44px;text-align:center;font-size:62px;transform:skewX(-10deg);color:#fff;-webkit-text-stroke:9px #12256b;paint-order:stroke fill}
+#kick .t i{font-style:normal;color:#ffd21a}
+#kick .cue{left:0;right:0;bottom:98px;text-align:center;font:900 23px Rubik;text-shadow:0 2px 0 rgba(10,50,0,.6)}
+#kick .q{left:24px;right:24px;bottom:28px;background:rgba(8,40,6,.55);border-radius:14px}
+/* 4 road */
+#road{background:#0c1730}
+#road .s{left:0;right:0;height:240px}
+#road .l{right:20px;font:900 19px Rubik;text-shadow:0 2px 6px rgba(0,0,0,.7)}
+#road .t{right:22px;top:auto;text-align:right}
+/* 5 locker */
+#locker .plate{direction:ltr}
+#locker .sh{inset:auto 0 0;height:300px;background:linear-gradient(transparent,#1d110a 58%)}
+#locker .t{left:0;right:0;top:44px;text-align:center;font-size:44px;letter-spacing:.5px;color:#fff3dc}
+</style>
+<body>
+<div class="p" id="tunnel"><div class="sh"></div><div class="t">STAR<br><i>STRIKER</i></div><div class="who" style="right:24px;left:24px;bottom:166px;text-align:center"><b>דני כהן</b>Macabi TA, עונה 1, שבוע 7</div><button class="b" style="left:24px;right:24px;bottom:88px">עולים למגרש</button><button class="q" style="left:24px;right:24px;bottom:26px">קריירה חדשה</button></div>
+<div class="p" id="cover"><div class="t" style="top:26px;font-size:172px;line-height:1">STAR</div><div class="t" style="top:196px;font-size:104px;line-height:1">STRIKER</div><div class="band"></div><div class="who" style="right:24px;bottom:150px;width:342px;display:flex;justify-content:space-between;align-items:baseline"><b>דני כהן, חלוץ</b><span>עונה 1, שבוע 7</span></div><button class="b" style="left:24px;right:24px;bottom:78px">המשך קריירה</button><button class="q" style="left:24px;right:24px;bottom:22px">קריירה חדשה</button></div>
+<div class="p" id="kick"><div class="t">STAR <i>STRIKER</i></div><div class="cue">בעט לשער כדי להמשיך</div><button class="q">קריירה חדשה</button></div>
+<div class="p" id="road"></div>
+<div class="p" id="locker"><div class="sh"></div><div class="who" style="right:24px;left:24px;bottom:160px;text-align:center"><b>החולצה מחכה לך</b>Macabi TA, עונה 1, שבוע 7</div><button class="b" style="left:24px;right:24px;bottom:86px">המשך קריירה</button><button class="q" style="left:24px;right:24px;bottom:24px">קריירה חדשה</button></div>
+<script src="../js/data.js"></script><script src="../js/pitch.js"></script><script type="module" src="../js/lowpoly.js"></script>
+<script type="module">
+// Entry-screen sketches, rendered by the game's own 3D engine. ?s=kick shows one.
+import { THREE, STADIUMS, buildArena, makeBall } from "../js/arena.js";
+const only = new URLSearchParams(location.search).get("s"), on = id=> !only || only===id;
+for(const e of document.querySelectorAll(".p")) if(!on(e.id)) e.remove();
+const kits = { home:SoccerKit.normKit({ shirt:"#ffd21a", shorts:"#1c3fb0", trim:"#1c3fb0" }), away:SoccerKit.normKit({ shirt:"#d81f33", shorts:"#1b1d24", trim:"#ffffff" }) };
+if(!window.LowPolyPlayers) await new Promise(r=> addEventListener("players-ready", r, { once:true }));
+await Promise.all([document.fonts.load("700 40px Oswald"), document.fonts.load("900 40px Rubik")]).catch(()=>{});
+const cv = document.createElement("canvas"), gl = new THREE.WebGLRenderer({ canvas:cv, antialias:true, alpha:true, preserveDrawingBuffer:true }); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1.04;
+const LOOK = { skin:"#e3a97f", style:"short", hair:"#2a1c14", boot:"#ff5a1f", acc:{ wristbands:"#ffffff" } };
+const hero = (scene, p, look = LOOK, kit = kits.home, o = { num:10 })=>{ const a = LowPolyPlayers.makePlayer(kit, look, o); a.pose({ size:1.42, ...p }); scene.add(a.group); return a; };
+const cam = (W, H, fov, at, to)=>{ const c = new THREE.PerspectiveCamera(fov, W/H, .1, 1300); c.position.set(...at); c.lookAt(...to); return c; };
+const snap = (scene, c, W = 390, H = 844)=>{ gl.setPixelRatio(1); gl.setClearColor(0, 0); gl.setSize(W*2, H*2, false); gl.render(scene, c); const o = document.createElement("canvas"); o.width = W*2; o.height = H*2; o.getContext("2d").drawImage(cv, 0, 0); return o; };
+const lights = (scene, { sky = "#ffffff", low = "#8a93a8", amb = 2.2, sun = 3, at = [-3, 6, 7] } = {})=>{ scene.add(new THREE.HemisphereLight(sky, low, amb)); const s = new THREE.DirectionalLight("#fff4e0", sun); s.position.set(...at); s.castShadow = true; s.shadow.mapSize.setScalar(2048); s.shadow.bias = -.0006; s.shadow.normalBias = .05; Object.assign(s.shadow.camera, { left:-5, right:5, top:5, bottom:-5 }); scene.add(s); return s; };
+const box = (scene, w, h, d, x, y, z, col, o = {})=>{ const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color:col, roughness:.85, flatShading:true, ...o })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+const $ = id=> document.getElementById(id);
+
+if(on("tunnel")){
+  const { scene } = buildArena("night", kits, gl), z = 74;
+  // concrete tunnel, its mouth at z, the camera inside
+  for(const s of [-1, 1]){ for(let i=0;i<7;i++) box(scene, .5, 5.2, 1.46, s*1.72, 2.6, z+.75+i*1.5, i%2 ? "#222c4c" : "#1b2442"); box(scene, .06, .4, 11, s*1.46, 1.5, z+5.4, "#ffd21a", { emissive:"#ffd21a", emissiveIntensity:.18 }); }
+  for(let i=0;i<7;i++) box(scene, 5.6, .5, 1.46, 0, 4.3, z+.75+i*1.5, i%2 ? "#18203a" : "#131a31");
+  box(scene, 5, .08, 11, 0, .02, z+5.5, "#2a3350");
+  const fill = new THREE.PointLight("#cfe0ff", 26, 9); fill.position.set(.6, 3.2, z+5.6); scene.add(fill);
+  hero(scene, { x:.05, z:z+2.1, pose:"jog", ph:1.2, yaw:Math.PI });
+  hero(scene, { x:-1.3, z:z-3.6, pose:"jog", ph:3.6, yaw:Math.PI }, { skin:"#5a3822", style:"afro", hair:"#1e1611", boot:"#b6f23a", acc:{} }, kits.home, { num:9 });
+  hero(scene, { x:1.5, z:z-5.4, pose:"jog", ph:.4, yaw:Math.PI }, { skin:"#f2caa4", style:"ponytail", hair:"#d9b45a", boot:"#ff4fa0", acc:{} }, kits.home, { num:7 });
+  const c = document.createElement("canvas"); c.width = c.height = 128; const q = c.getContext("2d"), g = q.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, "rgba(210,228,255,.75)"); g.addColorStop(1, "rgba(120,160,255,0)"); q.fillStyle = g; q.fillRect(0, 0, 128, 128);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(c), blending:THREE.AdditiveBlending, transparent:true, depthWrite:false, fog:false })); glow.scale.set(13, 9, 1); glow.position.set(0, 4.6, z-4); scene.add(glow);
+  $("tunnel").prepend(snap(scene, cam(390, 844, 52, [0, 1.75, z+8.2], [0, 2.05, z])));
+}
+if(on("cover")){
+  const scene = new THREE.Scene(); lights(scene, { amb:2.1, low:"#5570c8", sun:3.2 }); const rim = new THREE.DirectionalLight("#8fb0ff", 3); rim.position.set(5, 4, -5); scene.add(rim);
+  hero(scene, { size:1, pose:"idle", ph:1.2, yaw:-.22 }, { ...LOOK, acc:{ wristbands:"#ffffff", captain:"#e0241c" } });
+  const c = snap(scene, cam(390, 844, 24, [0, 1.6, 5.5], [0, 1.6, 0])); $("cover").insertBefore(c, document.querySelector("#cover .band"));
+}
+if(on("kick")){
+  const { scene } = buildArena("classic", kits, gl);
+  hero(scene, { x:0, z:.5, pose:"keeper", ph:.6, yaw:0, size:1.25 }, { skin:"#c0864f", style:"mohawk", hair:"#1e1611", boot:"#22252c", acc:{} }, { shirt:"#ff7a2f", shorts:"#1b2740", trim:"#1b2740" }, { num:1, role:"gk" });
+  const b = makeBall(.3); b.position.set(0, .3, 11); b.rotation.set(.5, .6, 0); scene.add(b);
+  const c = snap(scene, cam(390, 844, 50, [0, 2.2, 19], [0, 2.6, 0])), g = c.getContext("2d"); g.scale(2, 2);
+  // the swipe: a chalk arrow from the ball towards the top corner
+  g.save(); g.lineCap = "round"; g.strokeStyle = "rgba(255,255,255,.95)"; g.lineWidth = 7; g.setLineDash([1, 17]); g.beginPath(); g.moveTo(226, 618); g.quadraticCurveTo(310, 572, 322, 478); g.stroke(); g.setLineDash([]); g.lineWidth = 6; g.lineJoin = "round"; g.beginPath(); g.moveTo(306, 477); g.lineTo(325, 456); g.lineTo(338, 481); g.stroke(); g.restore();
+  $("kick").prepend(c);
+}
+if(on("road")){
+  const el = $("road"), steps = [["night", "הארנה בלילה", [16, 9, 66], [0, 9, 0], 42], ["bowl", "הארנה הגדולה", [-14, 14, 74], [2, 6, 0], 34], ["sea", "אצטדיון החוף", [20, 17, 72], [2, 5, 0], 34], ["local", "המגרש השכונתי", [-16, 13, 66], [0, 7, 0], 36]];
+  steps.forEach(([id, name, at, to, fov], i)=>{
+    const { scene } = buildArena(id, kits, gl), top = -26+i*158, c = snap(scene, cam(390, 240, fov, at, to), 390, 240); c.className = "s"; c.style.cssText = `top:${top}px;height:240px;inset-block-end:auto;clip-path:polygon(0 ${i ? 74 : 0}px,100% ${i ? 14 : 0}px,100% 166px,0 226px);${i<3 ? "filter:brightness(.62) saturate(.8)" : ""}`; el.append(c);
+    const l = document.createElement("div"); l.className = "l"; l.style.cssText = `top:${top+(i ? 34 : 118)}px;transform:rotate(-8.7deg);${i<3 ? "opacity:.85" : "color:#ffd21a"}`; l.textContent = i<3 ? name : "השכונה, אתה כאן"; el.append(l);
+  });
+  const scene = new THREE.Scene(); lights(scene, { amb:2.2, at:[-4, 6, 6] }); hero(scene, { size:1, pose:"celebrate", ph:.9, yaw:.35 }); const h = snap(scene, cam(390, 844, 24, [.44, 1.1, 8.4], [.44, 1.1, 0])); el.append(h);
+  el.insertAdjacentHTML("beforeend", `<div style="inset:auto 0 0;height:214px;background:#0c1730;clip-path:polygon(0 60px,100% 0,100% 100%,0 100%)"></div><div class="t" style="left:20px;top:46px;font-size:50px;transform:rotate(-8.7deg) skewX(-8deg);transform-origin:0 100%;text-align:left;text-shadow:0 3px 0 rgba(6,12,32,.75)">STAR<br><span style="color:#ffd21a">STRIKER</span></div><button class="b" style="left:24px;right:24px;bottom:84px">המשך קריירה</button><button class="q" style="left:24px;right:24px;bottom:24px">קריירה חדשה</button>`);
+}
+if(on("locker")){
+  const scene = new THREE.Scene(); scene.background = new THREE.Color("#2a1a10"); lights(scene, { sky:"#ffe9c8", low:"#5a3a22", amb:1.7, sun:3, at:[-.5, 4.6, 8.5] });
+  const wood = ["#a86f3d", "#9c6535", "#b27945", "#94602f"];
+  for(let i=0;i<9;i++) box(scene, .36, 5, .1, -1.48+i*.37, 2.1, -.62, wood[i*3%4]);                         // back boards
+  for(const s of [-1, 1]){ box(scene, .16, 5, 1.05, s*1.36, 2.1, -.1, "#8a572b"); box(scene, 1.3, 5, .1, s*2.12, 2.1, -.62, "#7b4d26"); }
+  box(scene, 2.6, .12, .95, 0, 3.12, -.12, "#8a572b"); box(scene, 6, .2, 1.3, 0, .42, .1, "#b87f4a"); box(scene, 6, .4, 1.0, 0, .1, 0, "#6d4320"); box(scene, 8, .1, 6, 0, -.12, 2, "#4a4f5c");
+  box(scene, 2.56, .05, .05, 0, 2.86, .1, "#c9ced6", { metalness:.6, roughness:.3 });                          // the rail
+  // the shirt, seen from the back
+  const sh = new THREE.Shape(); [[-.3, .98], [-.62, .84], [-1.02, .3], [-.74, .06], [-.54, .3], [-.52, -.86], [.52, -.86], [.54, .3], [.74, .06], [1.02, .3], [.62, .84], [.3, .98], [.16, .93], [-.16, .93]].forEach((p, i)=> i ? sh.lineTo(...p) : sh.moveTo(...p));
+  const g = new THREE.ExtrudeGeometry(sh, { depth:.12, bevelEnabled:true, bevelThickness:.07, bevelSize:.05, bevelSegments:1 }), shirt = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color:"#ffd21a", roughness:.8, flatShading:true })); shirt.castShadow = shirt.receiveShadow = true; shirt.position.set(0, 1.78, -.1); shirt.rotation.y = -.1; scene.add(shirt);
+  const tx = document.createElement("canvas"); tx.width = 512; tx.height = 900; const q = tx.getContext("2d"); q.fillStyle = "#1c3fb0"; q.textAlign = "center"; q.direction = "rtl"; q.font = "900 104px Rubik"; q.fillText("כהן", 256, 190); q.font = "900 430px Rubik"; q.fillText("10", 256, 570); q.fillRect(-10, 856, 540, 44);
+  const map = new THREE.CanvasTexture(tx); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const pr = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 1.9), new THREE.MeshStandardMaterial({ map, transparent:true, roughness:.8, polygonOffset:true, polygonOffsetFactor:-2 })); pr.position.set(0, .02, .195); shirt.add(pr);
+  for(const s of [-1, 1]){ const cuff = new THREE.Mesh(new THREE.BoxGeometry(.4, .09, .27), new THREE.MeshStandardMaterial({ color:"#1c3fb0", roughness:.8 })); cuff.position.set(s*.88, .17, .06); cuff.rotation.z = s*.71; shirt.add(cuff); }
+  const hook = new THREE.Mesh(new THREE.TorusGeometry(.09, .018, 6, 14, Math.PI*1.4), new THREE.MeshStandardMaterial({ color:"#d5dae0", metalness:.6, roughness:.3 })); hook.position.set(0, 2.83, 0); scene.add(hook);
+  const ball = makeBall(.27); ball.position.set(.86, .79, .36); ball.rotation.set(.4, .5, .2); scene.add(ball);
+  // boots borrowed from a player: only what is below the ankle shows above the bench
+  const boots = hero(scene, { size:1.9, pose:"idle", ph:0, yaw:.5, x:-.62, z:.34, y:.52 }); const clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), .75); gl.localClippingEnabled = true; boots.group.traverse(o=>{ if(o.material) o.material = [].concat(o.material).map(m=>{ m = m.clone(); m.clippingPlanes = [clip]; m.side = THREE.DoubleSide; return m; }); });
+  box(scene, 2.2, .46, .06, 0, 3.5, .34, "#1c3fb0");
+  const sg = document.createElement("canvas"); sg.width = 640; sg.height = 128; const w = sg.getContext("2d"); w.fillStyle = "#fff"; w.font = "700 98px Oswald"; w.textAlign = "center"; w.direction = "ltr"; w.fillText("STAR STRIKER", 320, 99); const sm = new THREE.CanvasTexture(sg); sm.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Mesh(new THREE.PlaneGeometry(2.2, .44), new THREE.MeshBasicMaterial({ map:sm, transparent:true })); sp.position.set(0, 3.5, .375); scene.add(sp);
+  $("locker").prepend(snap(scene, cam(390, 844, 41, [0, 2.0, 7.5], [0, 1.5, 0])));
+}
+document.title = "ready";
+</script></body></html>
