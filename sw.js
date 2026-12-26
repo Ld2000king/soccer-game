@@ -1,8 +1,9 @@
-const CACHE_NAME = "star-striker-v22-entry";
+const CACHE_NAME = "star-striker-v23-ink";
 const ASSETS = [
   "./",
   "./index.html",
   "./style.css",
+  "./ink.css",
   "./manifest.json",
   "./js/data.js",
   "./js/crest.js",
@@ -10,6 +11,8 @@ const ASSETS = [
   "./js/comic.js",
   "./js/lowpoly.js",
   "./js/lowpoly-pose.js",
+  "./js/ink.js",
+  "./js/ink-fx.js",
   "./js/arena.js",
   "./js/arena-game.js",
   "./js/arena-entry.js",

@@ -4,6 +4,7 @@
 // window.Arena3D once the players have loaded; every draw function returns false when it
 // can't draw (nothing prepared, or no WebGL) and the caller falls back to its flat drawing.
 import { THREE, STADIUMS, buildArena, makeBall } from "./arena.js";
+import { ink } from "./ink.js";
 import { buildTunnel, buildLocker } from "./arena-entry.js";
 
 const SIZE = 1.42;                      // players are larger than life so they read on a phone
@@ -14,7 +15,7 @@ const SPEED = { run:9, jog:7, celebrate:6, keeper:3, idle:1.8 };
 function start(){
   const canvas = document.createElement("canvas");
   const gl = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:"high-performance" });
-  gl.setPixelRatio(1); gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1.04;
+  gl.setPixelRatio(1); gl.toneMapping = THREE.NoToneMapping;
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
 
   let builds = 0, world = null, worldKey = "";
@@ -53,7 +54,6 @@ function start(){
   function clear(){
     if(!world) return;
     for(const a of actors.values()) drop(a); actors.clear();
-    world.scene.environment.dispose();
     world.scene.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material && o.material.map) o.material.map.dispose(); if(o.isInstancedMesh) o.dispose(); if(o.isLight && o.shadow) o.shadow.dispose(); });
     world = null; worldKey = "";
   }
@@ -101,6 +101,7 @@ function start(){
     // the crowd is never quite still, and jumps after a goal
     if(world){ const joy = Math.max(0, 1-(t-(world.goalAt ?? -9))/3.5); world.fanGroups.forEach((g, i)=>{ g.position.y = Math.abs(Math.sin(t*(2.2+joy*5)+i*1.6))*(.05+joy*.42); }); }
     gl.shadowMap.autoUpdate = !quality.slow || frame%3===0;
+    ink.res.value.set(w, h); ink.px.value = Math.max(1, 2.3*k*Math.min(1, Math.max(.6, H/520)));
     gl.render(scene, cam);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingQuality = "high"; ctx.drawImage(canvas, 0, canvas.height-h, w, h, 0, 0, Math.round(W*dpr), Math.round(H*dpr)); ctx.restore();
   }

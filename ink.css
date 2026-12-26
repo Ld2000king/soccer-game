@@ -1,0 +1,147 @@
+/* ===== The ink skin =====
+   Loaded after style.css and only repaints it: leaning sticker plates with a two-tone cut, thick
+   ink borders and hard shadows, on a flat blue ground. Layout and behaviour stay in style.css.
+   Colour has a job: orange = the main action, gold = money and what is selected, green = yours / good. */
+:root{
+  --ink:#16123a; --navy:#2b2566; --paper:#fff; --paper-2:#dfe3fb; --sky:#3f6df2; --sky-2:#2f59da;
+  --main:#ff5a3c; --main-2:#d93a2a; --sun:#ffc233; --good:#19d39a; --bad:#ff2f55; --rust:#b8321a; --leaf:#08704f;
+  --bg-dark:var(--sky-2); --panel:var(--paper); --panel-2:var(--paper-2); --accent:var(--sun); --accent-2:var(--good); --danger:var(--bad);
+  --text:var(--ink); --text-dim:#55508a; --radius:10px;
+  --plate:linear-gradient(172deg,var(--paper) 0 62%,var(--paper-2) 62.5%);
+}
+body{color:var(--ink); background:var(--sky-2); -webkit-tap-highlight-color:transparent;}
+.screen{background:var(--sky) repeating-linear-gradient(112deg,transparent 0 46px,var(--sky-2) 46.5px 92px);}
+.screen.active{animation:inkIn .3s cubic-bezier(.2,1.3,.4,1);}
+@keyframes inkIn{from{opacity:0; transform:translateY(22px);} to{opacity:1; transform:none;}}
+button:focus-visible,.club-card:focus-visible{outline:3px solid var(--sun) !important; outline-offset:3px;}
+
+/* ---------- buttons ---------- */
+.btn,#btn-reveal-offers,#btn-play-match,.on-pitch .btn-primary,#screen-dashboard .btn-secondary,
+.skill-buy,.shop-btn,.lifestyle-buy-btn{
+  font-family:Rubik,Arial,sans-serif; font-weight:900; font-style:normal; letter-spacing:0; color:var(--ink);
+  border:3px solid var(--ink); border-radius:9px; background:var(--plate); box-shadow:0 4px 0 var(--ink); text-shadow:none;
+  transition:transform .08s,box-shadow .08s;
+}
+.btn-primary,#btn-reveal-offers,#btn-play-match,.on-pitch .btn-primary{
+  color:#fff; background:linear-gradient(172deg,var(--main) 0 62%,var(--main-2) 62.5%); text-shadow:0 2px 0 var(--ink);
+}
+.btn-lg{font-size:19px;}
+.btn-primary:hover:not(:disabled){filter:none; box-shadow:0 4px 0 var(--ink);}
+.btn-secondary:hover,.lifestyle-buy-btn:not(:disabled):hover{background:var(--plate);}
+.btn:active:not(:disabled),.on-pitch .btn-primary:active,.skill-buy:active:not(:disabled),.shop-btn:active:not(:disabled),.lifestyle-buy-btn:active:not(:disabled){transform:translateY(4px); box-shadow:0 0 0 var(--ink);}
+.btn:disabled,.skill-buy:disabled,.shop-btn:disabled,.lifestyle-buy-btn:disabled{opacity:1; filter:saturate(.25) brightness(.86); color:#4a4668;}
+.skill-buy{background:linear-gradient(172deg,var(--sun) 0 62%,#eda41d 62.5%); box-shadow:0 3px 0 var(--ink); padding:9px 12px;}
+.shop-btn,.lifestyle-buy-btn{box-shadow:0 3px 0 var(--ink);}
+.shop-btn.use{background:linear-gradient(172deg,var(--good) 0 62%,#10b683 62.5%); border-color:var(--ink); color:var(--ink);}
+
+/* ---------- plates: every card, row and tile ---------- */
+.panel,.card,.hub-tile,.skill-row,.shop-card,.sponsor-card,.lifestyle-item,.cs-row,.minigame-box,.wage-offer-box,.transfer-current,.club-card:not(.flip-card){
+  background:var(--paper); color:var(--ink); border:3px solid var(--ink); border-radius:var(--radius); box-shadow:0 5px 0 var(--ink);
+}
+.panel h2,.minigame-box h3{font-weight:900;}
+.hub-tile:hover{transform:none; border-color:var(--ink);} .hub-tile:active{transform:translateY(4px); box-shadow:0 1px 0 var(--ink);}
+.hub-tile{background:var(--plate);} .hub-name{font-weight:900; font-size:16px;} .hub-sub{font-size:12px;}
+.shop-card.equipped,.sponsor-card.signed,.lifestyle-item.owned{border-color:var(--ink); background:#c9f7e6;}
+.club-card.selected{background:var(--sun); border-color:var(--ink); transform:translateY(-3px);}
+.club-card:not(.flip-card):hover{border-color:var(--ink);}
+.crest-svg,.hud-crest .crest-svg{filter:none;}
+
+/* text that used to glow gold or green on black */
+.lifestyle-item-cost,.shop-cost,.sponsor-terms,.cs-value,.wage-offer-value,.end-rating.star-man,.star-rating-value{color:var(--rust);}
+.shop-boosts,.skill-boost,.perk-chip{color:var(--leaf);} .perk-chip{background:#c9f7e6;} .lifestyle-item-badge{color:var(--ink);}
+
+/* ---------- headers ---------- */
+.sub-header,.lifestyle-header,.topbar,.match-header{background:var(--navy); border-bottom:4px solid var(--ink); color:#fff; box-shadow:none; backdrop-filter:none;}
+.sub-header h2,.lifestyle-header h2{font-size:20px; font-weight:900;}
+.sub-wallet,.lifestyle-money,.hud-pill,.match-clock,#match-score{
+  background:var(--paper); color:var(--ink); border:3px solid var(--ink); border-radius:7px; font-weight:900; box-shadow:none;
+}
+.topbar-icon-btn{background:var(--plate); color:var(--ink); border:3px solid var(--ink); border-radius:8px; width:38px; height:38px; box-shadow:0 3px 0 var(--ink);}
+.topbar-icon-btn svg{stroke-width:3.4;}
+.topbar-icon-btn:hover,.hud-pill-btn:hover,.hud-pill-btn:focus-visible{border-color:var(--ink); box-shadow:0 3px 0 var(--ink);}
+.sub-note,.look-hint,.stake-row .workrate-label{color:#fff; font-weight:600;}
+.lifestyle-category-title,.look-body>.field-label{color:#fff; font-weight:900; font-size:16px;}
+.look-body>#look-editor{background:var(--paper); border:3px solid var(--ink); border-radius:var(--radius); box-shadow:0 5px 0 var(--ink); padding:12px;} .look-body .look-hint{color:var(--text-dim);}
+.look-empty{color:#fff;}
+.lifestyle-perks-banner{background:var(--navy); color:var(--sun); border:3px solid var(--ink); border-radius:8px;}
+
+/* ---------- chips, tabs, inputs ---------- */
+.chip,.wr-btn,.sub-tab,#screen-dashboard .wr-btn,.roulette-bet{
+  background:var(--paper); color:var(--ink); border:3px solid var(--ink); border-radius:8px; font-weight:800; box-shadow:none;
+}
+.chip.selected,.wr-btn.active,.sub-tab.active,#screen-dashboard .wr-btn.active{background:var(--sun); color:var(--ink); border-color:var(--ink); box-shadow:0 3px 0 var(--ink);}
+.text-input{background:var(--paper-2); color:var(--ink); border:3px solid var(--ink); border-radius:8px; font-weight:700;} .text-input:focus{outline:3px solid var(--sun);}
+.swatch{border:3px solid var(--ink); box-shadow:none;} .swatch-row-small .swatch{border-width:2px;}
+.swatch.selected,.swatch-row-small .swatch.selected{border-color:var(--ink); box-shadow:0 0 0 3px var(--sun),0 0 0 5px var(--ink);}
+.look-preview{border:3px solid var(--ink); border-radius:10px; box-shadow:none;}
+
+/* ---------- bars ---------- */
+.stat-track,.skill-track,.timing-track,.on-pitch .timing-track,.rel-bar,#screen-dashboard .rel-bar{background:var(--navy); border:2px solid var(--ink); border-radius:4px;}
+.stat-track{height:11px;} .skill-track{height:12px;} .rel-bar{height:8px; width:28px;}
+.stat-fill,.skill-fill,.rel-fill,#screen-dashboard .rel-fill{background:linear-gradient(#ffd976 0 45%,var(--sun) 45.5%); border-radius:0;} .stat-fill::after{display:none;}
+.timing-track,.on-pitch .timing-track{height:32px; border-width:3px; border-radius:7px;}
+.timing-zone,.on-pitch .timing-zone{background:linear-gradient(#5de8bd 0 45%,var(--good) 45.5%); border-inline:3px solid var(--ink);}
+.timing-marker,.on-pitch .timing-marker{background:var(--sun); border:2px solid var(--ink); width:10px; box-shadow:none;}
+
+/* ---------- dashboard ---------- */
+#screen-dashboard{--px-line:var(--ink); --px-rim:var(--ink); --px-text-dim:var(--text-dim); --px-info:var(--rust); --px-lime:var(--rust); --px-glow-blue:none; --px-glow-lime:none; --px-glow-red:none; --px-bg-2:var(--paper-2);}
+#screen-dashboard::before{display:none;}
+#screen-dashboard .card{border-color:var(--ink); box-shadow:0 4px 0 var(--ink); background:var(--paper);}
+.card h3{color:var(--ink); font-weight:900; font-size:14px; letter-spacing:0;} .workrate-label{color:var(--ink);}
+.next-fixture,.stat-val{color:var(--ink);} .stat-label{font-weight:700;}
+.topbar{padding-block:9px;} .hud-club{color:#cfd3f7;}
+.avatar{border:3px solid var(--ink); background:var(--sun); border-radius:9px; overflow:hidden;} .avatar::before{display:none;} .avatar-canvas{border-radius:0;}
+.energy-pill{border-color:var(--ink);} .energy-pill span,.energy-pill svg,.hud-pill svg{color:var(--leaf);} .hud-pill svg{stroke-width:2.6;}
+.icon-action svg,.play-action::after{animation:none;} .play-action::after{display:none;} .icon-action{font-size:15px;} .icon-action svg{stroke-width:2.6;}
+#screen-dashboard .rel-chip{background:var(--paper-2); color:var(--ink); border:2px solid var(--ink); border-radius:6px;}
+.league-table{color:var(--ink);} .league-table th,.league-table td{border-bottom:2px solid var(--paper-2); font-weight:600;}
+.league-table tr.me{background:var(--sun);} .league-table tr.me td{font-weight:900;} .league-table tr.me td:first-child::before{display:none;}
+.news-item{background:var(--paper-2); color:var(--ink); border-right:5px solid var(--main); border-radius:5px; font-weight:600;}
+.dash-tabs{background:var(--paper); border:3px solid var(--ink); border-radius:9px;} .dash-tab{color:var(--text-dim); font-weight:900; border-inline-end:3px solid var(--ink);} .dash-tab.active{background:var(--sun); color:var(--ink);} .dash-tab.active::after{display:none;}
+.dash-nav{background:var(--navy); border-top:4px solid var(--ink); backdrop-filter:none;}
+.dash-nav-btn{background:var(--plate); color:var(--ink); border:3px solid var(--ink); border-radius:8px; box-shadow:0 3px 0 var(--ink); padding:6px 1px;} .dash-nav-btn:hover,.dash-nav-btn:focus-visible{color:var(--ink); border-color:var(--ink); box-shadow:0 3px 0 var(--ink);} .dash-nav-btn:active{transform:translateY(3px); box-shadow:none;}
+.dash-nav-label{font-size:11px; font-weight:900;}
+
+/* ---------- match ---------- */
+#screen-match{background:#4db64b repeating-linear-gradient(180deg,#5cc653 0 74px,#4db64b 74.5px 148px);}
+#match-score{background:var(--sun);} .match-clock{color:var(--ink);} .score-box{font-weight:900;}
+.log-entry{background:var(--paper); color:var(--ink); border:3px solid var(--ink); border-radius:8px; box-shadow:0 3px 0 var(--ink); font-weight:600;}
+.log-entry.key{background:var(--sun); border-color:var(--ink); animation:logIn .3s cubic-bezier(.2,1.5,.4,1) both;}
+.log-entry.goal{background:var(--good); border-color:var(--ink); font-weight:900; font-size:17px;}
+.goal-toast,.entry-goal{
+  font-family:Rubik,Arial,sans-serif; font-weight:900; font-style:normal; color:#fff; letter-spacing:0;
+  background:linear-gradient(177deg,#2f62f0 0 60%,#2450d0 60.5%); border-block:5px solid #fff; box-shadow:0 0 0 5px var(--ink); text-shadow:0 6px 0 var(--ink); -webkit-text-stroke:11px var(--ink); paint-order:stroke fill;
+}
+.minigame-overlay{backdrop-filter:none; background:#231b4dd9;}
+.minigame-overlay.on-pitch{background:none;}
+.on-pitch .minigame-box{background:var(--paper); border:4px solid var(--ink); border-radius:14px; box-shadow:0 6px 0 var(--ink);}
+.on-pitch #minigame-title{font-family:Rubik,Arial,sans-serif; font-style:normal; font-size:18px; color:#fff; text-shadow:0 4px 0 var(--ink); -webkit-text-stroke:7px var(--ink); paint-order:stroke fill; margin-top:-30px; position:relative;}
+.on-pitch .aim-hint,.aim-hint{color:var(--ink); font-weight:800;}
+.on-pitch #aim-canvas,.on-pitch #dribble-canvas,.on-pitch #corner-canvas,#training-swipe{border:3px solid var(--ink); border-radius:9px; box-shadow:none;}
+.training-result{font-weight:900;}
+
+/* ---------- casino ---------- */
+.casino-body{color:var(--ink);} .casino-result{color:#fff;} .casino-result.win{color:var(--sun);} .casino-result.lose{color:#fff;}
+.slot-reel,.roulette-wheel{background:var(--paper); border:4px solid var(--ink); box-shadow:0 5px 0 var(--ink); color:var(--ink);} .slot-reel{border-radius:10px;}
+.roulette-bet{box-shadow:0 3px 0 var(--ink);} .roulette-bet.red{background:var(--bad); border-color:var(--ink); color:#fff;} .roulette-bet.black{background:var(--navy); color:#fff;} .roulette-bet.green{background:var(--good); border-color:var(--ink);}
+.bj-card{border:3px solid var(--ink); border-radius:7px; background:#fff; color:var(--ink); box-shadow:0 3px 0 var(--ink);} .bj-hand-label{color:#fff; font-size:14px;}
+
+/* ---------- transfers ---------- */
+#screen-transfer .panel,#screen-negotiate .panel{--px-lime:var(--rust); --px-rim:var(--ink); --px-glow-lime:none; --px-glow-blue:none; --px-glow-red:none; --px-bg-2:var(--paper-2);}
+.transfer-reveal-text,.offer-abroad,.transfer-move-arrow{text-shadow:none; color:var(--rust);}
+.transfer-current-label,.transfer-move-label{color:var(--text-dim);} .transfer-current-name{color:var(--ink);} .transfer-current{background:var(--paper-2);}
+.flip-card-back,.flip-card-front{border:3px solid var(--ink) !important; border-radius:10px; box-shadow:0 4px 0 var(--ink) !important;}
+.flip-card-back{background:linear-gradient(172deg,#2f62f0 0 60%,#2450d0 60.5%);} .flip-card-front{background:var(--paper); color:var(--ink);} .flip-card-mark{color:var(--sun); text-shadow:0 4px 0 var(--ink);}
+
+/* ---------- entry ---------- */
+.entry-title,[data-kind="tunnel"] .entry-title{font-family:Rubik,Arial,sans-serif; font-weight:900; font-size:min(56px,12.4vw); letter-spacing:-.02em; transform:rotate(-3deg); -webkit-text-stroke:12px var(--ink); paint-order:stroke fill; text-shadow:0 7px 0 var(--ink);}
+.entry-title i{color:var(--sun);}
+.entry-main{border:3px solid var(--ink); border-radius:9px; color:#fff; background:linear-gradient(172deg,var(--main) 0 60%,var(--main-2) 60.5%); box-shadow:0 6px 0 var(--ink); text-shadow:0 2px 0 var(--ink); font-size:23px;}
+.entry-main:active{transform:translateY(5px); box-shadow:0 1px 0 var(--ink);}
+[data-kind="kick"].ready .entry-main{border:0; font-size:26px; text-shadow:0 4px 0 var(--ink); -webkit-text-stroke:7px var(--ink); paint-order:stroke fill;}
+.entry-new,[data-kind="kick"] .entry-new{border:3px solid var(--ink); border-radius:9px; background:var(--plate); color:var(--ink); font-weight:900; box-shadow:0 4px 0 var(--ink);}
+.entry-who{text-shadow:0 2px 0 var(--ink);}
+#screen-menu{background-color:var(--navy);} .entry-fade{background:var(--sky-2);}
+@media(prefers-reduced-motion:reduce){.screen.active{animation:none;}}
+@media(max-width:600px){.topbar{padding-inline:14px;} .topbar-stats{gap:5px;} .topbar .hud-pill{padding:4px 6px; border-width:2px; font-size:11.5px; gap:3px;}}
+@keyframes scoreBump{0%{transform:scale(1);} 40%{transform:scale(1.35) rotate(-4deg);} 100%{transform:scale(1);}}

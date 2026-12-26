@@ -67,8 +67,8 @@ function drawSwipeArrow(ctx, from, to, color){
   ctx.beginPath();
   ctx.moveTo(8, -1.5); ctx.lineTo(body, -4.5); ctx.lineTo(body, -11); ctx.lineTo(len, 0);
   ctx.lineTo(body, 11); ctx.lineTo(body, 4.5); ctx.lineTo(8, 1.5); ctx.closePath();
-  ctx.lineJoin = "round"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.stroke();
-  ctx.fillStyle = color || "#ffe13a"; ctx.fill();
+  ctx.lineJoin = "round"; ctx.lineWidth = 6; ctx.strokeStyle = "#16123a"; ctx.stroke();
+  ctx.fillStyle = color || "#ffc233"; ctx.fill();
   ctx.restore();
 }
 
@@ -83,7 +83,7 @@ function drawSwipeGhost(ctx, from, to, t){
   g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(255,255,255,.75)");
   ctx.strokeStyle = g; ctx.lineWidth = 9; ctx.lineCap = "round";
   ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(x, y); ctx.stroke();
-  ctx.fillStyle = "#fff"; ctx.strokeStyle = "rgba(0,0,0,.5)"; ctx.lineWidth = 2;
+  ctx.fillStyle = "#fff"; ctx.strokeStyle = "#16123a"; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI*2); ctx.fill(); ctx.stroke();
   ctx.restore();
 }

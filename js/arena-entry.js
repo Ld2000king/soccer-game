@@ -2,6 +2,7 @@
 // buildTunnel: the players' tunnel, put into a stadium with its mouth at z.
 // buildLocker: your place in the dressing room, a scene of its own.
 import { THREE, makeBall } from "./arena.js";
+import { ink as line } from "./ink.js";
 
 const box = (parent, w, h, d, x, y, z, col, o = {})=>{ const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color:col, roughness:.85, flatShading:true, ...o })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m; };
 
@@ -43,8 +44,9 @@ export function buildLocker({ kit, look, name, ink }){
   const ball = makeBall(.27); ball.position.set(.86, .79, .36); ball.rotation.set(.4, .5, .2); scene.add(ball);
   // your boots: a player of whom only the feet are drawn
   const wearer = window.LowPolyPlayers.makePlayer(kit, look, { num:10 }), cut = new THREE.Plane(new THREE.Vector3(0, -1, 0), .75);
-  wearer.pose({ size:1.9, pose:"idle", yaw:.5, x:-.62, y:.52, z:.34 }); wearer.group.traverse(o=>{ if(o.material) o.material = [].concat(o.material).map(m=>{ m = m.clone(); m.clippingPlanes = [cut]; m.side = THREE.DoubleSide; return m; }); }); scene.add(wearer.group);
-  box(scene, 2.2, .46, .06, 0, 3.5, .34, "#1c3fb0");
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, .44), new THREE.MeshBasicMaterial({ map:lettering(2.2, .44, 290, [{ text:"STAR STRIKER", font:"700 $px Oswald, 'Arial Narrow', Arial", size:.34, y:.345, color:"#ffffff" }]), transparent:true })); sign.position.set(0, 3.5, .375); scene.add(sign);
+  wearer.pose({ size:1.9, pose:"idle", yaw:.5, x:-.62, y:.52, z:.34 }); const trim = m=>{ m = m.clone(); m.clippingPlanes = [cut]; if(m.uniforms){ m.uniforms.uPx = line.px; m.uniforms.uRes = line.res; } else m.side = THREE.DoubleSide; return m; };
+  wearer.group.traverse(o=>{ if(o.material) o.material = Array.isArray(o.material) ? o.material.map(trim) : trim(o.material); }); scene.add(wearer.group);
+  box(scene, 2.2, .46, .06, 0, 3.5, .34, "#2f62f0");
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, .44), new THREE.MeshBasicMaterial({ map:lettering(2.2, .44, 290, [{ text:"STAR STRIKER", font:"900 $px Rubik, Arial", size:.29, y:.325, color:"#ffffff" }]), transparent:true })); sign.position.set(0, 3.5, .375); scene.add(sign);
   return { scene, hang };
 }

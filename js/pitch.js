@@ -20,12 +20,12 @@
   const PITCH = { W: 68, L: 105 };
 
   const PAL = {
-    grassA: '#52ab2b',
-    grassB: '#48a125',
-    grassEdge: '#3f931f',
+    grassA: '#5cc653',
+    grassB: '#4db64b',
+    grassEdge: '#3da04a',
     line: 'rgba(255,255,255,0.94)',
     shadow: 'rgba(0,25,0,0.34)',
-    standStep: ['#3a3f47', '#30343b'],
+    standStep: ['#a3a9da', '#8d93c9'],
     skin: ['#f2caa4', '#e3a97f', '#c0864f', '#8a5530', '#4f2f1c'],
     hair: ['#f4d56e', '#d08a2e', '#6a4424', '#1e1611', '#b8452c', '#2a2a2a'],
     outline: 'rgba(0,0,0,0.45)',
@@ -105,7 +105,7 @@
     const c = document.createElement('canvas');
     c.width = c.height = 128;
     const g = c.getContext('2d'), r = rng(7);
-    for (let i = 0; i < 2600; i++) {
+    for (let i = 0; i < 160; i++) {
       const light = r() < 0.5;
       g.fillStyle = light ? `rgba(190,255,140,${0.05 + r() * 0.09})` : `rgba(10,60,0,${0.06 + r() * 0.12})`;
       g.fillRect(r() * 128, r() * 128, 1 + r() * 1.5, 1 + r() * 2.5);
@@ -120,7 +120,7 @@
     c.width = SEAT.len * SEAT.ppm; c.height = SEAT.deep * SEAT.ppm;
     const g = c.getContext('2d'), r = rng(42), rows = 24, w = 0.8;
     g.scale(SEAT.ppm, SEAT.ppm);
-    const colours = [home.shirt, home.shirt, away.shirt, away.shirt, '#ffffff', '#ffffff', ...PAL.skin, '#222'];
+    const colours = [home.shirt, home.shirt, home.shirt, away.shirt, '#ffffff', home.shorts || '#ffffff'];
     for (let i = 0; i < rows; i++) {
       g.fillStyle = PAL.standStep[i % 2]; g.fillRect(0, i, SEAT.len, 1);
       for (let x = (i % 2) * 0.4; x < SEAT.len; x += w) {
@@ -130,7 +130,7 @@
         g.fillStyle = colours[(r() * colours.length) | 0]; g.fillRect(x + 0.08, i + 0.4 + dy, 0.64, 0.6);
         g.fillStyle = PAL.skin[(r() * PAL.skin.length) | 0]; g.fillRect(x + 0.22, i + 0.06 + dy, 0.36, 0.38);
       }
-      g.fillStyle = 'rgba(15,20,40,' + (0.34 * (1 - i / rows)).toFixed(3) + ')'; g.fillRect(0, i, SEAT.len, 1);  // shade under the roof
+      g.fillStyle = 'rgba(15,20,40,' + (0.16 * (1 - i / rows)).toFixed(3) + ')'; g.fillRect(0, i, SEAT.len, 1);  // shade under the roof
     }
     return c;
   }
@@ -249,7 +249,7 @@
     for (let a = from; a < to; a += u) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const wall = [at(a, STAND.from, 0), at(a + u + 0.1, STAND.from, 0), at(a + u + 0.1, STAND.from, STAND.wall), at(a, STAND.from, STAND.wall)];
-      if (visible(cam, wall)) { ctx.fillStyle = '#20242c'; poly(ctx, wall); ctx.fill(); }
+      if (visible(cam, wall)) { ctx.fillStyle = INK; poly(ctx, wall); ctx.fill(); }
       const roof = [seat(a, STAND.deep), seat(a + u + 0.1, STAND.deep)];
       if (roof.every(Boolean)) { const h = roof[0].s * 0.9; ctx.fillStyle = '#e9edf2'; poly(ctx, [...roof, { x: roof[1].x, y: roof[1].y - h }, { x: roof[0].x, y: roof[0].y - h }]); ctx.fill(); }
       for (let v = STAND.deep - dv; v >= 0; v -= dv) {
@@ -270,7 +270,7 @@
     const gap = 4.2, seg = 9, h = 1.15;
     if (!faces(cam, q, gap)) return;
     const texts = sit.boards || ['SOCCER', 'NEW SEASON', 'SOCCER', 'MATCHDAY'];
-    const cols = ['#c8161d', '#1d3fb8', '#c8161d', '#10306e'], at = sideAt(cam, q);
+    const cols = ['#ff5a3c', '#2f62f0', '#ff5a3c', '#2b2566'], at = sideAt(cam, q);
     for (let a = -5, k = 0; a < q.len + 5; a += seg, k++) {
       const p = [at(a, gap, 0), at(a + seg, gap, 0), at(a + seg, gap, h), at(a, gap, h)];
       if (!visible(cam, p)) continue;
@@ -284,7 +284,7 @@
       const f = c1.x < c.x ? -2 : 2;
       ctx.setTransform((c1.x - c.x) * f * dpr, (c1.y - c.y) * f * dpr, (c2.x - c.x) * 2 * dpr, (c2.y - c.y) * 2 * dpr, c.x * dpr, c.y * dpr);
       ctx.scale(0.01, 0.01);           // tiny font sizes are unreliable, so set the text in centimetres
-      ctx.font = 'italic 700 88px Oswald, "Arial Narrow", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr';
+      ctx.font = '900 78px Rubik, "Arial Black", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr';
       ctx.fillStyle = '#fff'; ctx.fillText(texts[k % texts.length], 0, 5);
     }
   }
@@ -688,9 +688,9 @@
     const s = size * pop;
     ctx.save();
     ctx.translate(x, y);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    ctx.beginPath(); ctx.roundRect(-s / 2 + 2, -s / 2 + 2, s, s, s * 0.22); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#333'; ctx.lineWidth = 1.5;
+    ctx.fillStyle = INK;
+    ctx.beginPath(); ctx.roundRect(-s / 2, -s / 2 + 3, s, s, s * 0.22); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = INK; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.roundRect(-s / 2, -s / 2, s, s, s * 0.22); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(-s * 0.25, s / 2 - 1); ctx.lineTo(-s * 0.42, s * 0.82); ctx.lineTo(-s * 0.02, s / 2 - 1); ctx.closePath(); ctx.fill();
     ctx.beginPath(); ctx.moveTo(-s * 0.25, s / 2); ctx.lineTo(-s * 0.42, s * 0.82); ctx.lineTo(-s * 0.02, s / 2); ctx.stroke();
@@ -700,11 +700,9 @@
 
   // ---------- ball ----------
   function drawBallIcon(ctx, x, y, r, spin) {
-    const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
-    g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#cfd3d6');
-    ctx.fillStyle = g; ctx.strokeStyle = '#222'; ctx.lineWidth = Math.max(1, r * 0.12);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1, r * 0.12);
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#1b1b1b';
+    ctx.fillStyle = INK;
     const pent = (px, py, pr, rot) => {
       ctx.beginPath();
       for (let i = 0; i < 5; i++) { const a = rot + (i * Math.PI * 2) / 5 - Math.PI / 2; ctx.lineTo(px + Math.cos(a) * pr, py + Math.sin(a) * pr); }
@@ -751,54 +749,49 @@
   }
 
   // ---------- HUD ----------
-  // Oswald has no Hebrew glyphs, so Hebrew captions fall through to Rubik (the app's own font)
-  const FONT = 'Oswald, Rubik, "Arial Narrow", "Roboto Condensed", sans-serif';
+  // skewed stickers: flat colour with a two-tone cut, a thick ink border and a hard shadow
+  const FONT = 'Rubik, "Arial Black", sans-serif', INK = '#16123a';
   const isRTL = (txt) => /[֐-׿]/.test(txt);
   function slantText(ctx, txt, x, y, size, fill, align) {
     ctx.save();
-    ctx.translate(x, y); ctx.transform(1, 0, -0.18, 1, 0, 0);
-    ctx.font = `700 ${size}px ${FONT}`; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
+    ctx.translate(x, y);
+    ctx.font = `900 ${size}px ${FONT}`; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
     ctx.direction = isRTL(txt) ? 'rtl' : 'ltr';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = size * 0.16; ctx.strokeText(txt, 0, 0);
+    ctx.strokeStyle = INK; ctx.lineWidth = size * 0.3; ctx.strokeText(txt, 0, 0);
     ctx.fillStyle = fill; ctx.fillText(txt, 0, 0);
     ctx.restore();
   }
 
   function drawScoreboard(ctx, W, sit) {
-    const h = Math.round(Math.max(26, W * 0.058)), w = Math.min(W - 32, W * 0.64);
+    const h = Math.round(Math.max(30, Math.min(44, W * 0.088))), w = Math.min(W - 28, h * 8.6);
     const x = (W - w) / 2, y = sit.hudTop != null ? sit.hudTop : Math.max(16, W * 0.1);
-    const mid = h * 1.05, side = (w - mid) / 2;
-    const panel = (px, col, stripe, flip) => {
-      const g = ctx.createLinearGradient(0, y, 0, y + h);
-      g.addColorStop(0, shade(col, 0.25)); g.addColorStop(0.5, col); g.addColorStop(1, shade(col, -0.25));
-      ctx.fillStyle = g; ctx.fillRect(px, y, side, h);
-      ctx.fillStyle = stripe;
-      ctx.fillRect(flip ? px + side - h * 0.35 : px, y, h * 0.35, h);
-      ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(px, y, side, h * 0.3);
+    const mid = h * 1.45, side = (w - mid) / 2, skew = h * 0.1, r = h * 0.18;
+    const plate = (px, py, pw, ph, fill, cut) => {          // a leaning plate, its lower part a shade darker
+      const path = () => { ctx.beginPath(); ctx.roundRect(px, py, pw, ph, r); };
+      path(); ctx.fillStyle = fill; ctx.fill(); ctx.save(); path(); ctx.clip();
+      ctx.fillStyle = cut; ctx.beginPath(); ctx.moveTo(px, py + ph * 0.66); ctx.lineTo(px + pw, py + ph * 0.5); ctx.lineTo(px + pw, py + ph); ctx.lineTo(px, py + ph); ctx.fill(); ctx.restore();
     };
     ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(x + 3, y + 4, w, h);
+    ctx.transform(1, 0, -skew / h, 1, (y + h / 2) * skew / h, 0);
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.roundRect(x - 3, y - 3, w + 6, h + 10, r + 3); ctx.fill();
     const hk = normKit(sit.home.kit), ak = normKit(sit.away.kit);
-    panel(x, hk.shirt, hk.stripe, false);
-    panel(x + side + mid, ak.shirt, ak.stripe, true);
-    const mg = ctx.createLinearGradient(0, y - 3, 0, y + h + 3);
-    mg.addColorStop(0, '#f4f4f4'); mg.addColorStop(1, '#9ea3a8');
-    ctx.fillStyle = mg; ctx.fillRect(x + side, y - 3, mid, h + 6);
-    ctx.strokeStyle = '#111'; ctx.lineWidth = 2;
-    ctx.strokeRect(x, y, w, h); ctx.strokeRect(x + side, y - 3, mid, h + 6);
-    const fs = h * 0.72;
-    slantText(ctx, sit.home.abbr, x + h * 0.45 + (side - h * 1.3) / 2, y + h / 2 + 1, fs, '#fff');
-    slantText(ctx, String(sit.home.score), x + side - h * 0.45, y + h / 2 + 1, fs, '#fff');
-    slantText(ctx, String(sit.away.score), x + side + mid + h * 0.45, y + h / 2 + 1, fs, '#fff');
-    slantText(ctx, sit.away.abbr, x + side + mid + h * 0.85 + (side - h * 1.3) / 2, y + h / 2 + 1, fs, '#fff');
-    ctx.save(); ctx.translate(x + side + mid / 2, y + h / 2 + 1); ctx.transform(1, 0, -0.18, 1, 0, 0);
-    ctx.font = `700 ${h * 0.6}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr';
-    ctx.fillStyle = '#2a2d31'; ctx.fillText(`${sit.minute}'`, 0, 0); ctx.restore();
+    plate(x, y, side - 1.5, h, hk.shirt, shade(hk.shirt, -0.16));
+    plate(x + side + mid + 1.5, y, side - 1.5, h, ak.shirt, shade(ak.shirt, -0.16));
+    plate(x + side + 1.5, y, mid - 3, h, '#2b2566', '#1e1850');
+    const fs = h * 0.44, cy = y + h / 2 + 1, name = (txt, cx) => {
+      ctx.font = `900 ${fs}px ${FONT}`; const m = ctx.measureText(txt).width; slantText(ctx, txt, cx, cy, Math.min(fs, fs * (side - h * 1.15) / m), '#fff');
+    };
+    name(sit.home.abbr, x + (side - h * 0.75) / 2);
+    slantText(ctx, String(sit.home.score), x + side - h * 0.45, cy, h * 0.68, '#fff');
+    slantText(ctx, String(sit.away.score), x + side + mid + h * 0.45, cy, h * 0.68, '#fff');
+    name(sit.away.abbr, x + side + mid + (side + h * 0.75) / 2);
+    ctx.font = `900 ${h * 0.5}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr';
+    ctx.fillStyle = '#ffc233'; ctx.fillText(`${sit.minute}'`, x + side + mid / 2, cy);
     ctx.restore();
   }
 
-  // Slanted caption banner (tilted ~-2.5deg): white rails, lavender-blue body, white italic condensed text with black outline.
+  // Slanted caption band: flat blue between white and ink rails, heavy white text with an ink outline.
   function drawBanner(ctx, W, H, text, t, appear) {
     if (!text) return;
     const k = appear == null ? 1 : Math.min(1, appear);
@@ -808,20 +801,18 @@
     ctx.translate(W / 2 + (1 - e) * W * 1.2, H - bh * 1.05);
     ctx.rotate(-0.045);
     const bw = W * 1.3;
-    ctx.fillStyle = '#111'; ctx.fillRect(-bw / 2, -bh / 2 - 9, bw, bh + 18);
-    ctx.fillStyle = '#fff'; ctx.fillRect(-bw / 2, -bh / 2 - 7, bw, bh + 14);
-    ctx.fillStyle = '#111'; ctx.fillRect(-bw / 2, -bh / 2 - 2, bw, bh + 4);
-    const g = ctx.createLinearGradient(0, -bh / 2, 0, bh / 2);
-    g.addColorStop(0, '#7b7fd0'); g.addColorStop(1, '#5a5eb4');
-    ctx.fillStyle = g; ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
+    ctx.fillStyle = INK; ctx.fillRect(-bw / 2, -bh / 2 - 9, bw, bh + 22);
+    ctx.fillStyle = '#fff'; ctx.fillRect(-bw / 2, -bh / 2 - 5, bw, bh + 10);
+    ctx.fillStyle = '#2f62f0'; ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
+    ctx.fillStyle = '#2450d0'; ctx.beginPath(); ctx.moveTo(-bw / 2, bh * 0.32); ctx.lineTo(bw / 2, bh * 0.05); ctx.lineTo(bw / 2, bh / 2); ctx.lineTo(-bw / 2, bh / 2); ctx.fill();
     const lines = String(text).split('\n');
-    const fs = Math.min(bh * (lines.length > 1 ? 0.4 : 0.58), (W * 1.7) / Math.max(...lines.map((l) => l.length)));
+    const fs = Math.min(bh * (lines.length > 1 ? 0.36 : 0.5), (W * 1.45) / Math.max(...lines.map((l) => l.length)));
     lines.forEach((l, i) => {
       const ly = (i - (lines.length - 1) / 2) * fs * 1.05;
-      ctx.save(); ctx.transform(1, 0, -0.14, 1, 0, 0);
-      ctx.font = `${isRTL(l) ? 900 : 700} ${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      ctx.save();
+      ctx.font = `900 ${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
       ctx.direction = isRTL(l) ? 'rtl' : 'ltr';
-      ctx.strokeStyle = '#111'; ctx.lineWidth = fs * 0.2; ctx.strokeText(l, 0, ly + 2);
+      ctx.strokeStyle = INK; ctx.lineWidth = fs * 0.26; ctx.strokeText(l, 0, ly + 3); ctx.strokeText(l, 0, ly + 7);
       ctx.fillStyle = '#fff'; ctx.fillText(l, 0, ly + 2);
       ctx.restore();
     });
@@ -853,8 +844,8 @@
       for (const p of sit.players) if (p.marker || p.call) {
         const q = cam.proj(p.x, p.y, 2.95), m = Math.max(5, q.s * 0.28), y = q.y + Math.sin(t * 5) * 2;
         if (p.marker) {
-          ctx.fillStyle = p.marker === true ? '#ffe13a' : p.marker; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 1.2;
-          ctx.beginPath(); ctx.moveTo(q.x - m, y - m * 1.35); ctx.lineTo(q.x + m, y - m * 1.35); ctx.lineTo(q.x, y); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = p.marker === true ? '#ffc233' : p.marker; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.lineJoin = 'round';
+          ctx.beginPath(); ctx.moveTo(q.x - m, y - m * 1.35); ctx.lineTo(q.x + m, y - m * 1.35); ctx.lineTo(q.x, y); ctx.closePath(); ctx.stroke(); ctx.fill();
         }
         if (p.call) drawCallBubble(ctx, q.x + q.s * 0.6, q.y - q.s * 0.3, Math.max(14, q.s), t);
       }
@@ -864,7 +855,7 @@
     const sw = (sit.markers || []).find((m) => m.type === 'swipe');
     if (sw && sit.ball) {
       const o = cam.proj(sit.ball.x, sit.ball.y);
-      global.drawSwipeArrow(ctx, o, { x: o.x + sw.dx, y: o.y + sw.dy }, sw.ok ? '#ffe13a' : '#cfd3d6');
+      global.drawSwipeArrow(ctx, o, { x: o.x + sw.dx, y: o.y + sw.dy }, sw.ok ? '#ffc233' : '#cfd3d6');
     }
     return cam;
   }
@@ -906,7 +897,8 @@
       if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
         canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       }
-      drawScene(ctx, W, H, dpr, sit, t);
+      const cam = drawScene(ctx, W, H, dpr, sit, t);
+      if (global.InkFX) global.InkFX.draw(ctx, W, H, sit, t, cam);
       drawScoreboard(ctx, W, sit);
       drawBanner(ctx, W, H, sit.caption, t, sit.captionAppear);
     }

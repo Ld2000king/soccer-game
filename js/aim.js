@@ -225,18 +225,18 @@ class AimShootout{
     const g = c.getContext("2d"), r = SoccerKit.rng(11), P = SoccerKit.PAL;
     g.scale(k, k);
     const crowdH = goalBottom*0.62, boardY = crowdH, boardH = goalBottom*0.13;
-    g.fillStyle = "#30343b"; g.fillRect(0,0,W,crowdH);
+    g.fillStyle = "#8d93c9"; g.fillRect(0,0,W,crowdH);
     const cols = [this.keeperKit.shirt, "#ffffff", "#ffffff", ...P.skin, "#222", "#e0241c", "#1f3fd1"];
     for(let y=2; y<crowdH-4; y+=7){
-      g.fillStyle = (y/7|0)%2 ? "#3a3f47" : "#30343b"; g.fillRect(0,y+4,W,3);
+      g.fillStyle = (y/7|0)%2 ? "#a3a9da" : "#8d93c9"; g.fillRect(0,y+4,W,3);
       for(let x=(y/7|0)%2*3; x<W; x+=6){
         if(r()<0.12) continue;
         g.fillStyle = cols[(r()*cols.length)|0]; g.fillRect(x, y+2, 5, 4);
         g.fillStyle = P.skin[(r()*P.skin.length)|0]; g.fillRect(x+1, y-1, 3, 3);
       }
     }
-    const boards = ["#c8161d","#1d3fb8"];
-    g.font = `italic 700 ${boardH*0.62}px ${SoccerKit.FONT}`; g.textAlign="center"; g.textBaseline="middle"; g.direction="ltr";
+    const boards = ["#ff5a3c","#2f62f0"];
+    g.font = `900 ${boardH*0.62}px ${SoccerKit.FONT}`; g.textAlign="center"; g.textBaseline="middle"; g.direction="ltr";
     for(let i=0, x=0; x<W; i++, x+=W/3){
       g.fillStyle = boards[i%2]; g.fillRect(x, boardY, W/3, boardH);
       g.fillStyle = "rgba(255,255,255,.18)"; g.fillRect(x, boardY, W/3, boardH*.35);
