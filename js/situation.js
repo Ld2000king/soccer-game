@@ -420,7 +420,7 @@ const SituationView = {
         this.caption("השוער עוצר!");
       }
     } else if(type==="pass"){
-      const m = sit.mate;
+      const m = (detail && detail.mate) || sit.mate;   // whoever you swiped to
       await this.kick(hero);
       if(success){
         await this.tween(b, { x: m.x, y: m.y - 0.8, z: sit.keeper ? 1.6 : 0 }, 720, { arc: sit.keeper ? 3.2 : 2.2 });
@@ -435,6 +435,14 @@ const SituationView = {
           m.pose = "idle";
           this.caption("מסירה מושלמת!");
         }
+      } else if(detail && detail.result==="miss"){
+        await this.tween(b, { ...detail.to, z: 0 }, 760, { arc: 1.4 });
+        this.caption("המסירה לא מדויקת!");
+      } else if(detail){
+        // the opponent who was standing in the lane takes it where it crossed him
+        this.tween(detail.cutter, { x: detail.to.x, y: detail.to.y + 0.4 }, 380);
+        await this.tween(b, { ...detail.to, z: 0.3 }, 420, { arc: 0.4 });
+        this.caption("המסירה נחטפה!");
       } else {
         const cut = sit.blocker || sit.players.find(p=> p.team===sit.them && p.role!=="gk");
         this.tween(cut, { x: (cut.x + m.x)/2, y: (cut.y + m.y)/2 }, 500);

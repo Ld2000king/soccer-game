@@ -708,6 +708,7 @@ body{
 }
 
 .minigame-overlay.on-pitch{
+  touch-action:none; user-select:none; -webkit-user-select:none;   /* the whole overlay takes the pass swipe */
   align-items:flex-end; background:linear-gradient(180deg,transparent 45%,rgba(0,20,0,.35));
   backdrop-filter:none; padding:0 10px calc(10px + env(safe-area-inset-bottom));
 }
@@ -740,7 +741,7 @@ body{
 .on-pitch .btn-primary:active{transform:translateY(3px); box-shadow:inset 0 2px 0 rgba(255,255,255,.55), 0 1px 0 #1c3d05;}
 
 /* ===== Aim minigame ===== */
-#aim-canvas, #corner-canvas{
+#aim-canvas, #corner-canvas, #training-swipe{
   display:block; width:100%; max-width:320px; height:auto; margin:0 auto;
   border-radius:12px; border:1px solid #2a3552; touch-action:none; cursor:pointer;
 }

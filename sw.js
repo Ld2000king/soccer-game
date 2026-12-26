@@ -1,4 +1,4 @@
-const CACHE_NAME = "star-striker-v16-comic02";
+const CACHE_NAME = "star-striker-v17-swipe";
 const ASSETS = [
   "./",
   "./index.html",
@@ -11,7 +11,9 @@ const ASSETS = [
   "./js/pitch.js",
   "./js/situation.js",
   "./js/look.js",
+  "./js/swipe.js",
   "./js/aim.js",
+  "./js/pass.js",
   "./js/dribble.js",
   "./js/corner.js",
   "./js/casino.js",

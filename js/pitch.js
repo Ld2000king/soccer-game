@@ -80,12 +80,17 @@
       const rx = dx * cos - dy * sin, ry = dx * sin + dy * cos;
       return { x: W / 2 + rx * s, y: oy + ry * s * tilt - (z || 0) * s * hf };
     }
+    // screen point → ground point, the inverse of proj at z = 0
+    function unproj(px, py) {
+      const rx = (px - W / 2) / s, ry = (py - oy) / (s * tilt);
+      return { x: cx + rx * cos + ry * sin, y: cy - rx * sin + ry * cos };
+    }
     function groundTransform(ctx, dpr) {
       const a = s * cos, b = s * tilt * sin, c = -s * sin, d = s * tilt * cos;
       const e = W / 2 - (a * cx + c * cy), f = oy - (b * cx + d * cy);
       ctx.setTransform(a * dpr, b * dpr, c * dpr, d * dpr, e * dpr, f * dpr);
     }
-    return { s, tilt, hf, rot, proj, groundTransform, W, H };
+    return { s, tilt, hf, rot, proj, unproj, groundTransform, W, H };
   }
 
   // ---------- static textures ----------
@@ -752,7 +757,7 @@
       const cam = makeCamera(W, H, sit.camera);
 
       drawGround(ctx, cam, dpr, st, sit);
-      for (const m of sit.markers || []) drawMarker(ctx, cam, dpr, m, t);
+      for (const m of sit.markers || []) if (m.type !== 'swipe') drawMarker(ctx, cam, dpr, m, t);
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       // depth-sorted sprites: goals (by their line), flags, players, ball
@@ -771,6 +776,13 @@
       }
       if (sit.ball) items.push({ y: cam.proj(sit.ball.x, sit.ball.y).y + 0.1, draw: () => drawBall(ctx, cam, sit.ball, t) });
       items.sort((a, b) => a.y - b.y).forEach((i) => i.draw());
+
+      // the live swipe sits above the players, starting at the ball
+      const sw = (sit.markers || []).find((m) => m.type === 'swipe');
+      if (sw && sit.ball) {
+        const o = cam.proj(sit.ball.x, sit.ball.y);
+        global.drawSwipeArrow(ctx, o, { x: o.x + sw.dx, y: o.y + sw.dy }, sw.ok ? '#ffe13a' : '#cfd3d6');
+      }
 
       drawScoreboard(ctx, W, sit);
       drawBanner(ctx, W, H, sit.caption, t, sit.captionAppear);

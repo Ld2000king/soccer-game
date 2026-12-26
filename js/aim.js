@@ -1,4 +1,6 @@
-// ===== Visual aim-the-shot minigame: pick a spot in the goal, watch it play out =====
+// ===== Visual aim-the-shot minigame: swipe at the goal, watch it play out =====
+// Shooting: the swipe's direction picks the side and its length picks low or high.
+// Diving: the swipe is the way the keeper throws himself.
 
 const AIM_ZONES = [
   { id:"TL", row:0, col:0, saveBase:0.42 },
@@ -46,34 +48,53 @@ class AimShootout{
     this.ball = { x:this.W/2, y:this.H-14 };
     this.keeper = { x:this.W/2, y: this.H*0.68 - 92*0.5 };
     this._raf = null;
-    this._clickHandler = null;
+    this.vec = null;      // the swipe in progress
   }
 
   start(onResolve){
     this.onResolve = onResolve;
     this.hint.textContent = this.mode==="shoot"
-      ? "גע ברשת כדי לבחור לאן לבעוט"
-      : "גע ברשת כדי לבחור לאן לצלול";
+      ? "החלק מהכדור לשער. החלקה ארוכה = בעיטה גבוהה"
+      : "החלק לכיוון שאליו תרצה לצלול";
     this._loop();
-    this._clickHandler = (ev)=> this._handleClick(ev);
-    this.canvas.addEventListener("pointerdown", this._clickHandler);
+    this.input = new SwipeInput(this.canvas, {
+      toLocal: canvasPoint(this.canvas),
+      onMove: (v)=>{ this.vec = v; },
+      onSwipe: (v)=>{
+        const zone = this._zoneFor(v);
+        if(!zone){
+          this.hint.textContent = this.mode==="shoot" ? "החלק קדימה, לכיוון השער" : "החלק רחוק יותר כדי לצלול";
+          return false;
+        }
+        this.vec = null;
+        this.locked = true;
+        this._resolve(zone.id);
+      },
+    });
   }
 
   stop(){
     if(this._raf) cancelAnimationFrame(this._raf);
-    if(this._clickHandler) this.canvas.removeEventListener("pointerdown", this._clickHandler);
+    if(this.input) this.input.stop();
   }
 
-  _handleClick(ev){
-    if(this.locked) return;
-    this.locked = true;
-    const rect = this.canvas.getBoundingClientRect();
-    const scaleX = this.canvas.width/rect.width, scaleY = this.canvas.height/rect.height;
-    const x = (ev.clientX-rect.left)*scaleX, y = (ev.clientY-rect.top)*scaleY;
-    const col = Math.max(0, Math.min(2, Math.floor(x/(this.W/3))));
-    const row = y < this.H*0.5 ? 0 : 1;
-    const chosen = AIM_ZONES.find(z=>z.row===row && z.col===col);
-    this._resolve(chosen.id);
+  // the zone a swipe picks, or null when it isn't a kick (too short, or away from goal)
+  _zoneFor(v){
+    if(!v) return null;
+    if(this.mode==="shoot"){
+      if(v.dy > -24) return null;
+      const row = -v.dy > this.H*0.53 ? 0 : 1;
+      // follow the swipe's line from the ball up to that row's height
+      const y = zoneCenter({ row, col:1 }, this.W, this.H).y;
+      const x = this.W/2 + v.dx/-v.dy*(this.H-14-y);
+      const col = Math.max(0, Math.min(2, Math.floor(x/(this.W/3))));
+      return AIM_ZONES.find(z=>z.row===row && z.col===col);
+    }
+    if(v.len < 24) return null;
+    const side = Math.abs(v.dx) > v.len*0.38;
+    const col = side ? (v.dx<0 ? 0 : 2) : 1;
+    const row = v.dy < -v.len*0.35 ? 0 : 1;
+    return AIM_ZONES.find(z=>z.row===row && z.col===col);
   }
 
   _resolve(userZoneId){
@@ -247,14 +268,13 @@ class AimShootout{
     ctx.stroke();
     ctx.restore();
 
-    // zone guides (where you can aim)
-    ctx.strokeStyle = "rgba(255,236,90,.55)";
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([5,4]);
-    ctx.beginPath(); ctx.moveTo(W/3,6); ctx.lineTo(W/3,goalBottom); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(2*W/3,6); ctx.lineTo(2*W/3,goalBottom); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(6,H*0.5); ctx.lineTo(W-6,H*0.5); ctx.stroke();
-    ctx.setLineDash([]);
+    // the part of the goal the swipe is pointing at right now
+    const zone = this._zoneFor(this.vec);
+    if(zone){
+      const top = zone.row===0 ? 6 : H*0.37, bottom = zone.row===0 ? H*0.37 : goalBottom;
+      ctx.fillStyle = "rgba(255,236,90,.38)";
+      ctx.fillRect(zone.col*W/3, top, W/3, bottom-top);
+    }
 
     // posts and crossbar: dark shadow, then white
     ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -272,6 +292,14 @@ class AimShootout{
     ctx.fillStyle = "rgba(0,25,0,.35)";
     ctx.beginPath(); ctx.ellipse(this.ball.x + 4, Math.min(H-4, this.ball.y + r + 2 + k*18), r*1.1, r*0.45, 0, 0, Math.PI*2); ctx.fill();
     SoccerKit.drawBallIcon(ctx, this.ball.x, this.ball.y, r, this.phase==="animating" ? t*14 : 0);
+
+    // the swipe itself, or a ghost of one until the first touch
+    if(this.phase==="idle"){
+      const from = this.mode==="shoot" ? this.ball : this.keeper;
+      if(this.vec) drawSwipeArrow(ctx, from, { x:from.x+this.vec.dx, y:from.y+this.vec.dy }, zone ? "#ffe13a" : "#cfd3d6");
+      else if(this.mode==="shoot") drawSwipeGhost(ctx, { x:W/2, y:H-30 }, { x:W/2, y:H*0.3 }, t);
+      else drawSwipeGhost(ctx, { x:W/2, y:from.y }, { x:W*(t%3.4<1.7 ? 0.18 : 0.82), y:from.y-14 }, t);
+    }
   }
 
   _wallFeet(){ return this.H*0.74; }

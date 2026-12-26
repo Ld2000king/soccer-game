@@ -1,7 +1,8 @@
-// ===== Corner minigame: pick where to deliver the ball =====
+// ===== Corner minigame: swipe the delivery into the box =====
 // A top-down view of the penalty area with the goal at the top, drawn from the
 // same situation as the big pitch behind it (same players, same side of the
-// pitch), so a delivery to the near post is the near post on both. Three
+// pitch), so a delivery to the near post is the near post on both. The swipe's
+// direction and length are the delivery: longer goes further. Three
 // targets: the near post, the penalty spot and the far post. The defence has
 // picked one to cover; an uncovered delivery still has to be headed home.
 
@@ -34,37 +35,44 @@ class CornerPick{
     this.covered = null;
     this.chosen = null;
     this._raf = null;
-    this._down = null;
+    this.vec = null;      // the swipe in progress
   }
 
   start(onResolve){
     this.onResolve = onResolve;
-    this.hint.textContent = "גע במקום שאליו תרצה לשלוח את הכדור";
+    this.hint.textContent = "החלק מהכדור לרחבה. החלקה ארוכה = רחוק יותר";
     this._loop();
-    this._down = (ev)=> this._handle(ev);
-    this.canvas.addEventListener("pointerdown", this._down);
+    this.input = new SwipeInput(this.canvas, {
+      toLocal: canvasPoint(this.canvas),
+      onMove: (v)=>{ this.vec = v; },
+      onSwipe: (v)=>{
+        const id = this._zoneFor(v);
+        if(!id){ this.hint.textContent = "החלק לתוך הרחבה, לכיוון השער"; return false; }
+        this.vec = null;
+        this.locked = true;
+        this._resolve(id);
+      },
+    });
   }
 
   stop(){
     if(this._raf) cancelAnimationFrame(this._raf);
-    if(this._down) this.canvas.removeEventListener("pointerdown", this._down);
+    if(this.input) this.input.stop();
   }
 
   _px(x, y){ return { x:(x - this.xmin)*this.S, y:(y - this.ymin)*this.S }; }
 
-  _handle(ev){
-    if(this.locked) return;
-    const rect = this.canvas.getBoundingClientRect();
-    const x = (ev.clientX - rect.left) * this.canvas.width / rect.width;
-    const y = (ev.clientY - rect.top) * this.canvas.height / rect.height;
+  // the target nearest to where the swipe would land; null unless it goes into the box
+  _zoneFor(v){
+    if(!v || v.len < 30 || v.dx*this.sit.cornerSide > -20) return null;
+    const b = this._px(this.sit.ball.x, this.sit.ball.y);
     let best = null, bestD = Infinity;
     CORNER_ZONES.forEach(z=>{
-      const t = this._px(this.sit.cornerTargets[z.id].x, this.sit.cornerTargets[z.id].y);
-      const d = Math.hypot(t.x - x, t.y - y);
+      const w = this.sit.cornerTargets[z.id], t = this._px(w.x, w.y);
+      const d = Math.hypot(t.x - b.x - v.dx, t.y - b.y - v.dy);
       if(d < bestD){ bestD = d; best = z.id; }
     });
-    this.locked = true;
-    this._resolve(best);
+    return best;
   }
 
   // the defence covers one zone; the better they are than you, the likelier it is yours
@@ -179,10 +187,11 @@ class CornerPick{
       SoccerKit.drawFigure(ctx, p.x, p.y + 4, 24, kit, look, { pose: pl.pose==="keeper" ? "keeper" : "idle", seed:i*1.3, facing:"right", marker: pl.marker }, t);
     });
 
-    // the three delivery targets
+    // the three delivery targets; the one the swipe points at lights up
+    const aimed = this._zoneFor(this.vec);
     CORNER_ZONES.forEach(z=>{
       const w = sit.cornerTargets[z.id], p = this._px(w.x, w.y);
-      const chosen = this.chosen===z.id, cover = this.covered===z.id && this.phase==="landed";
+      const chosen = (this.chosen || aimed)===z.id, cover = this.covered===z.id && this.phase==="landed";
       const pulse = 1 + Math.sin(t*4 + z.id.charCodeAt(0))*0.07;
       ctx.lineWidth = 2.5;
       ctx.fillStyle = chosen ? "rgba(255,225,60,.4)" : cover ? "rgba(255,80,70,.28)" : "rgba(255,236,90,.16)";
@@ -204,5 +213,10 @@ class CornerPick{
     ctx.fillStyle = "rgba(0,25,0,.35)";
     ctx.beginPath(); ctx.ellipse(b.x + 3, b.y + 3, 6, 3, 0, 0, Math.PI*2); ctx.fill();
     SoccerKit.drawBallIcon(ctx, b.x, b.y - 4 - this.ball.lift, 5.5, this.phase==="animating" ? t*14 : 0);
+
+    if(this.phase==="idle"){
+      if(this.vec) drawSwipeArrow(ctx, b, { x:b.x+this.vec.dx, y:b.y+this.vec.dy }, aimed ? "#ffe13a" : "#cfd3d6");
+      else { const m = sit.cornerTargets.M; drawSwipeGhost(ctx, b, this._px(m.x, m.y), t); }
+    }
   }
 }

@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>סקיצות דמויות תלת־ממד</title>
+<meta name="claude:search" content="Interactive 3D character sheet for a football game, in Hebrew. Six players shown in three art styles (vinyl toy, cel-shaded comic, low poly); drag to rotate, switch pose, see front, side and back views and the size they appear on the pitch. Bright daylight grass look, like a model sheet or character select screen.">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f5ec,#10231a);--ink:light-dark(#14251b,#f1f4e8);--soft:light-dark(#4d5f53,#b4c4b5);--line:light-dark(#14251b,#f1f4e8);--hot:#d8261c;--sky:#8fd0f2;--grass:#4da528}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(30px,6vw,46px);font-weight:900;line-height:1.05}
+h2{font-size:26px;font-weight:900;line-height:1.1;margin-bottom:14px}
+h3{font-size:19px;font-weight:700}
+.in{max-width:1160px;margin:auto;padding-inline:max(16px,4vw)}
+header{padding-block:22px 16px}
+header p{color:var(--soft);margin-top:6px}
+#stage{position:relative;background:linear-gradient(#6fbdec,#d3eefb 58%,var(--grass) 58%,#3f8f1f);overflow:hidden}
+#view{display:block;width:100%;height:min(62vh,560px);cursor:grab;touch-action:pan-y;outline-offset:-4px}
+#view:active{cursor:grabbing}
+#who{position:absolute;top:14px;inset-inline-start:max(16px,4vw);color:#0d2a3a;pointer-events:none}
+#who b{display:block;font-size:24px;font-weight:900;line-height:1.1}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:#0d2a3a;font-weight:700;text-align:center;padding:20px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-weight:700;color:var(--ink);background:none;border:2px solid var(--line);border-radius:10px;min-height:44px;padding:6px 16px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,#view:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.ctl{display:flex;flex-wrap:wrap;gap:16px 40px;padding-block:18px 8px}
+.ctl span{display:block;font-size:14px;color:var(--soft);margin-bottom:6px}
+#cast{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;padding-block:14px 40px}
+#cast button{padding:0 0 8px;overflow:hidden;font-size:14px;line-height:1.2}
+#cast canvas{display:block;width:100%;aspect-ratio:1;background:var(--sky);margin-bottom:8px}
+#cast button[aria-pressed=true]{outline:4px solid var(--hot);outline-offset:0}
+.band{background:#f1ead6;color:#14251b;padding-block:34px}
+#turn{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+figure{margin:0;text-align:center;font-weight:500;font-size:15px}
+figure canvas{display:block;width:100%;aspect-ratio:3/5}
+.cmp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;padding-block:36px 48px}
+.cmp canvas{display:block;width:100%;height:96px;border-radius:10px;margin-bottom:12px}
+.cmp p{color:var(--soft);margin-top:4px}
+@media(max-width:700px){#cast{grid-template-columns:repeat(3,minmax(0,1fr))}#turn{grid-template-columns:repeat(2,minmax(0,1fr))}#turn canvas{aspect-ratio:4/5}.cmp{grid-template-columns:minmax(0,1fr)}#view{height:56vh}}
+</style>
+</head>
+<body>
+<header class="in">
+  <h1>שחקני Star Striker בתלת־ממד</h1>
+  <p>שש דמויות, שלוש שפות עיצוב. גררו כדי לסובב.</p>
+</header>
+<div id="stage">
+  <canvas id="view" tabindex="0" role="img" aria-label="דמות תלת־ממדית. גרירה או חיצים לסיבוב"></canvas>
+  <div id="who"><b id="name"></b><span id="role"></span></div>
+  <div id="load">טוען את הדמויות…</div>
+</div>
+<main>
+  <div class="in">
+    <div class="ctl">
+      <div><span>שפת עיצוב</span><div class="row" id="styles"></div></div>
+      <div><span>תנוחה</span><div class="row" id="poses"></div></div>
+    </div>
+    <div id="cast"></div>
+  </div>
+  <section class="band"><div class="in"><h2>מכל הכיוונים</h2><div id="turn"></div></div></section>
+  <section class="in"><div class="cmp" id="cmp"></div></section>
+</main>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="module">
+let THREE;
+const $ = id => document.getElementById(id);
+try { THREE = await import('three'); }
+catch (e) { $('load').textContent = 'ספריית התלת־ממד לא נטענה. בדקו את החיבור ורעננו.'; throw e; }
+
+// ---------- cast: colours, hair styles and accessories are the ones in js/data.js ----------
+const CAST = [
+  { id:'hero',    name:'הכוכב',       role:'חלוץ, מספר 10',        n:10, pose:'kick', skin:'#e3a97f', hair:'#4a3021', style:'short', shirt:'#ffd400', shorts:'#0033a0', trim:'#0033a0', boot:'#e0241c', acc:{ wristbands:'#f4f4f4' }, build:1 },
+  { id:'captain', name:'הקפטן',       role:'בלם, מספר 4',          n:4,  pose:'idle', skin:'#8a5530', hair:'#1e1611', style:'bald', beard:true, shirt:'#ffd400', shorts:'#0033a0', trim:'#0033a0', boot:'#16161a', acc:{ captain:'#e0241c' }, build:1.14 },
+  { id:'maker',   name:'הקשר היצירתי', role:'קשר, מספר 8',         n:8,  pose:'run',  skin:'#c0864f', hair:'#1e1611', style:'afro', shirt:'#ffd400', shorts:'#0033a0', trim:'#0033a0', boot:'#f4f4f4', acc:{ headband:'#f4f4f4' }, build:.96 },
+  { id:'keeper',  name:'השוער',       role:'שוער, מספר 1',         n:1,  pose:'keeper', skin:'#f2caa4', hair:'#d9b45a', style:'ponytail', shirt:'#9fe07a', shorts:'#1b2740', trim:'#1b2740', boot:'#ff8c1a', acc:{ gloves:'#f4f4f4' }, thermal:true, build:1.06 },
+  { id:'rival',   name:'היריב',       role:'חלוץ היריבה, מספר 9',  n:9,  pose:'celebrate', skin:'#e3a97f', hair:'#b8452c', style:'mohawk', shirt:'#d21f3c', shorts:'#ffffff', trim:'#ffffff', boot:'#b6f23a', acc:{ earring:true }, stripes:true, build:1.05 },
+  { id:'winger',  name:'הכנף',        role:'כנף היריבה, מספר 11',  n:11, pose:'run',  skin:'#4f2f1c', hair:'#1e1611', style:'dreads', shirt:'#d21f3c', shorts:'#ffffff', trim:'#ffffff', boot:'#2fd0e0', acc:{ chain:true }, stripes:true, build:.93 },
+];
+const STYLES = [
+  { id:'toy',   name:'צעצוע',    text:'ראש גדול, גוף עגול וגימור ויניל מבריק. הכי קרוב לסגנון הבית של המשחק ונקרא הכי טוב בגודל קטן. זו ההמלצה שלי.' },
+  { id:'comic', name:'קומיקס',   text:'פרופורציות אתלטיות, צללים שטוחים וקו מתאר כהה. ממשיך ישירות את הציור הדו־ממדי שכבר במשחק.' },
+  { id:'poly',  name:'לואו פולי', text:'משטחים זוויתיים ומעט פרטים. הקל ביותר להרצה בטלפון, אבל לפנים יש פחות אופי.' },
+];
+const POSES = [['idle','עמידה'],['run','ריצה'],['kick','בעיטה'],['celebrate','חגיגה'],['keeper','שוער']];
+
+// proportions per style, in metres before the final fit to 1.8 m
+const DIM = {
+  toy:   { hip:.60, thigh:.26, shin:.25, torso:.50, w:.250, d:.80, head:.300, hy:1.0,  arm:.21, fore:.19, limb:1.25, seg:40, sh:.235, hipw:.115 },
+  comic: { hip:.92, thigh:.43, shin:.41, torso:.60, w:.225, d:.62, head:.158, hy:1.22, arm:.30, fore:.27, limb:1.00, seg:32, sh:.235, hipw:.100 },
+  poly:  { hip:.78, thigh:.36, shin:.34, torso:.56, w:.245, d:.66, head:.205, hy:1.10, arm:.27, fore:.25, limb:1.12, seg:7,  sh:.250, hipw:.110 },
+};
+
+// ---------- materials ----------
+const ramp = new THREE.DataTexture(new Uint8Array([120,120,120,255, 205,205,205,255, 255,255,255,255]), 3, 1);
+ramp.needsUpdate = true;
+const hull = new THREE.MeshBasicMaterial({ color:'#13211c', side:THREE.BackSide });
+hull.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normalize(normal)*0.0085;'); };
+function mat(style, color, o = {}) {
+  const p = { color: o.map ? '#ffffff' : color, map: o.map || null, side: o.side || THREE.FrontSide };
+  if (style === 'comic') return new THREE.MeshToonMaterial({ ...p, gradientMap: ramp });
+  if (style === 'poly') return new THREE.MeshStandardMaterial({ ...p, roughness:.85, flatShading:true });
+  return new THREE.MeshPhysicalMaterial({ ...p, roughness: o.rough ?? .42, clearcoat: o.coat ?? .55, clearcoatRoughness:.25 });
+}
+
+// ---------- geometry helpers ----------
+// a rounded, tapered limb hanging from y=0 to y=-len, with an optional bulge
+function limbGeo(r1, r2, len, seg, bulge = 0) {
+  const pts = [], cap = 5, body = 6;
+  for (let i = 0; i <= cap; i++) { const a = -Math.PI/2 + i/cap*Math.PI/2; pts.push(new THREE.Vector2(Math.cos(a)*r2, -len + Math.sin(a)*r2)); }
+  for (let i = 1; i < body; i++) { const k = i/body; pts.push(new THREE.Vector2(r2+(r1-r2)*k + Math.sin(Math.PI*k)*bulge, -len+len*k)); }
+  for (let i = 0; i <= cap; i++) { const a = i/cap*Math.PI/2; pts.push(new THREE.Vector2(Math.max(.0001, Math.cos(a)*r1), Math.sin(a)*r1)); }
+  pts[0].x = .0001;
+  return new THREE.LatheGeometry(pts, seg);
+}
+function tubeGeo(r1, r2, len, seg) { return new THREE.CylinderGeometry(r1, r2, len, seg, 1, false).translate(0, -len/2, 0); }
+
+function shirtTexture(c) {
+  const W = 1024, H = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  g.fillStyle = c.shirt; g.fillRect(0, 0, W, H);
+  if (c.stripes) { g.fillStyle = c.trim; for (let i = 0; i < 8; i++) g.fillRect(i*128+44, 0, 40, H); }
+  g.fillStyle = c.trim; g.fillRect(0, H-16, W, 16);
+  g.fillStyle = c.trim; g.fillRect(0, 0, W, 26);
+  const num = (x, y, size) => {
+    g.font = `900 ${size}px Rubik, Arial Black, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'ltr';
+    if (c.stripes) { g.fillStyle = c.shirt; g.fillRect(x-84, 26, 168, H-42); }
+    g.fillStyle = c.trim; g.fillText(c.n, x, y+size*.04);
+  };
+  num(0, 250, 210); num(W, 250, 210);          // the back, across the seam
+  num(W/2+8, 285, 104);                         // the front
+  g.fillStyle = c.trim;                         // small badge over the heart
+  g.beginPath(); g.moveTo(W/2+74, 128); g.lineTo(W/2+118, 128); g.lineTo(W/2+118, 158); g.lineTo(W/2+96, 182); g.lineTo(W/2+74, 158); g.fill();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
+  return t;
+}
+
+// ---------- one character ----------
+function build(c, style) {
+  const D = DIM[style], seg = D.seg, L = D.limb*(c.build > 1 ? 1+(c.build-1)*.7 : c.build), W = D.w*c.build;
+  const m = {}; const M = (k, col, o) => m[k] ||= mat(style, col, o);
+  const skin = M('skin', c.skin, { rough:.55, coat:.2 }), shirt = M('shirt', c.shirt), shorts = M('shorts', c.shorts), trim = M('trim', c.trim);
+  const hairM = M('hair', c.hair, { rough:.6, coat:.25 }), boot = M('boot', c.boot, { rough:.25, coat:1 }), dark = M('dark', '#17191d'), white = M('white', '#ffffff');
+  const add = (parent, geo, material, x=0, y=0, z=0, line=true) => {
+    const o = new THREE.Mesh(geo, material); o.position.set(x, y, z); o.castShadow = true; parent.add(o);
+    if (style === 'comic' && line) o.add(new THREE.Mesh(geo, hull));
+    return o;
+  };
+  const joint = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
+  const ball = (r, s = seg) => style === 'poly' ? new THREE.IcosahedronGeometry(r, 1) : new THREE.SphereGeometry(r, s, Math.round(s*.7));
+
+  const root = new THREE.Group(), body = joint(root, 0, D.hip, 0), chest = joint(body, 0, 0, 0);
+  const rig = { root, body, chest, leg:[], knee:[], foot:[], arm:[], elbow:[], D };
+
+  // torso: a spline profile, so the shirt texture runs evenly up it
+  const prof = (style === 'toy'
+    ? [[.93,0],[1.02,.2],[1.04,.45],[.98,.68],[.80,.87],[.50,.98],[.36,1.0]]
+    : [[.80,0],[.82,.18],[.94,.45],[1.06,.70],[.98,.86],[.60,.97],[.36,1.0]]).map(p => new THREE.Vector2(p[0]*W, p[1]*D.torso));
+  const pts = new THREE.SplineCurve(prof).getSpacedPoints(style === 'poly' ? 5 : 26);
+  const tg = new THREE.LatheGeometry(pts, style === 'poly' ? 10 : seg, Math.PI).scale(1, 1, D.d);
+  tg.computeVertexNormals();
+  add(chest, tg, mat(style, c.shirt, { map: shirtTexture(c) }), 0, .02, 0);
+  // neck and collar
+  add(chest, tubeGeo(W*.29, W*.33, .13, seg), skin, 0, D.torso+.09, 0);
+  const collar = add(chest, new THREE.TorusGeometry(W*.37, W*.055, 8, seg), trim, 0, D.torso+.02, .004); collar.rotation.x = Math.PI/2; collar.scale.y = D.d+.12;
+  if (c.acc.chain) { const ch = add(chest, new THREE.TorusGeometry(W*.46, .010, 8, 40), M('gold', '#f2c94c', { rough:.2, coat:1 }), 0, D.torso-.005, W*.10); ch.rotation.x = Math.PI/2-.42;
+    add(chest, ball(.024, 12), m.gold, 0, D.torso-.065, W*D.d*.98); }
+  // hips
+  const pg = ball(W*.92); add(body, pg, shorts, 0, -.015, 0).scale.set(1, .52, D.d*1.02);
+
+  for (const s of [-1, 1]) {
+    // legs
+    const hip = joint(body, s*D.hipw*c.build, -.03, 0), r = .075*L;
+    add(hip, limbGeo(r*1.08, r*.86, D.thigh, seg, r*.1), skin);
+    add(hip, new THREE.CylinderGeometry(r*1.32, r*1.55, D.thigh*.66, seg, 1).translate(0, -D.thigh*.31, 0), shorts);
+    add(hip, new THREE.CylinderGeometry(r*1.555, r*1.575, D.thigh*.07, seg).translate(0, -D.thigh*.65, 0), trim, 0, 0, 0, false);
+    const knee = joint(hip, 0, -D.thigh, 0);
+    add(knee, ball(r*.90), skin);
+    const sock = joint(knee, 0, -D.shin*.16, 0);
+    add(sock, limbGeo(r*.86, r*.66, D.shin*.80, seg, r*.2), c.stripes ? shirt : M('sock', c.shorts === '#ffffff' ? c.shirt : c.shorts));
+    const cuff = add(sock, new THREE.TorusGeometry(r*.86, r*.16, 8, seg), trim, 0, .005, 0); cuff.rotation.x = Math.PI/2;
+    // boot, drawn from the side and given a rounded width
+    const ankle = joint(knee, 0, -D.shin, 0), F = r/.075*(style === 'toy' ? 1.02 : .95);
+    const sh = new THREE.Shape(); sh.moveTo(-.055, -.055); sh.lineTo(-.06, .035); sh.quadraticCurveTo(-.02, .06, .04, .04); sh.quadraticCurveTo(.07, .0, .125, -.012); sh.quadraticCurveTo(.165, -.03, .155, -.055); sh.lineTo(-.055, -.055);
+    const rounded = (shape, w, bev) => new THREE.ExtrudeGeometry(shape, { depth:w, bevelEnabled:true, bevelSize:bev, bevelThickness:bev*1.2, bevelSegments: style === 'poly' ? 1 : 5, curveSegments: style === 'poly' ? 2 : 10 }).translate(0, 0, -w/2).rotateY(-Math.PI/2);
+    const bg = joint(ankle, 0, 0, 0); bg.scale.setScalar(F);
+    add(bg, rounded(sh, .055, .022), boot);
+    const so = new THREE.Shape(); so.moveTo(-.06, -.085); so.lineTo(-.06, -.068); so.lineTo(.158, -.068); so.lineTo(.15, -.085); so.lineTo(-.06, -.085);
+    add(bg, rounded(so, .062, .02), c.boot === '#16161a' ? white : dark, 0, 0, 0, false);
+    for (const k of [0, 1, 2]) { const q = add(bg, new THREE.BoxGeometry(.055, .007, .010), c.boot === '#f4f4f4' ? dark : white, 0, .058-k*.012, .045+k*.022, false); q.rotation.x = .5; }
+    rig.leg.push(hip); rig.knee.push(knee); rig.foot.push(ankle);
+
+    // arms
+    const a = .056*L, sho = joint(chest, s*(D.sh*c.build), D.torso*.83, 0);
+    const sleeve = c.thermal ? shirt : skin;
+    add(sho, limbGeo(a, a*.84, D.arm, seg, a*.08), sleeve);
+    add(sho, limbGeo(a*1.42, a*1.40, D.arm*.52, seg), shirt);
+    const hem = add(sho, new THREE.TorusGeometry(a*1.36, a*.17, 8, seg), trim, 0, -D.arm*.60, 0); hem.rotation.x = Math.PI/2;
+    if (c.acc.captain && s === 1) add(sho, new THREE.CylinderGeometry(a*1.54, a*1.54, .05, seg), M('cap', c.acc.captain), 0, -D.arm*.30, 0);
+    const el = joint(sho, 0, -D.arm, 0);
+    add(el, limbGeo(a*.86, a*.62, D.fore, seg, a*.1), sleeve);
+    if (c.acc.wristbands) add(el, new THREE.CylinderGeometry(a*.86, a*.84, .04, seg), M('wrist', c.acc.wristbands), 0, -D.fore*.80, 0);
+    const G = c.acc.gloves, hs = a*(G ? 1.35 : 1), hm = G ? M('glove', G) : skin, hand = joint(el, 0, -D.fore-hs*.55, 0);
+    add(hand, ball(hs, 20), hm).scale.set(.62, 1.05, .9);
+    const th = add(hand, limbGeo(hs*.30, hs*.24, hs*.62, 10), hm, 0, hs*.25, hs*.62); th.rotation.x = -.55;
+    if (style !== 'toy' || G) for (let f = 0; f < 4; f++) add(hand, limbGeo(hs*.23, hs*.19, hs*.62, 8), hm, 0, -hs*.55, (f-1.5)*hs*.42, false);
+    if (G) add(el, new THREE.CylinderGeometry(a*.95, a*.92, .05, seg), M('strap', c.trim), 0, -D.fore*.86, 0);
+    rig.arm.push(sho); rig.elbow.push(el);
+  }
+
+  // ---------- head ----------
+  const R = D.head, hd = joint(chest, 0, D.torso+.07+R*D.hy*.93, 0); rig.head = hd;
+  // direction on the unit sphere → point on this style's skull
+  const skull = (v, k = 1) => {
+    const y = v.y, jaw = y < 0 ? Math.pow(-y, 1.4) : 0, t = style === 'toy' ? .10 : .30;
+    return new THREE.Vector3(v.x*(style === 'toy' ? 1.04 : .92)*(1-jaw*t), y*D.hy, v.z*(1-jaw*t*.45)+jaw*(style === 'toy' ? 0 : .10)).multiplyScalar(R*k);
+  };
+  const dir = (yaw, pitch) => new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), Math.cos(yaw)*Math.cos(pitch));
+  const shell = (fn, det = 0) => {
+    const g = style === 'poly' ? new THREE.IcosahedronGeometry(1, 2+det) : new THREE.SphereGeometry(1, 96, 72), p = g.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); const q = fn(v); p.setXYZ(i, q.x, q.y, q.z); }
+    g.computeVertexNormals(); return g;
+  };
+  add(hd, shell(v => skull(v)), skin);
+  // how far a layer stands off the skull: it dives under the skin where d < 0, along a smooth edge
+  const rise = (d, k) => .9+(k-.9)*THREE.MathUtils.smoothstep(d, -.045, .06);
+  const put = (geo, material, yaw, pitch, k = 1, line = false) => { const p = skull(dir(yaw, pitch), k), o = add(hd, geo, material, p.x, p.y, p.z, line); o.rotation.set(-pitch*.6, yaw, 0, 'YXZ'); return o; };
+  for (const s of [-1, 1]) {
+    put(ball(R*.19, 18), skin, s*1.56, -.04, 1.0, true).scale.set(.75, 1.15, .5);
+    const ey = style === 'toy' ? .40 : .36, ep = style === 'toy' ? .02 : .10;
+    if (style === 'toy') {
+      put(ball(R*.105, 18), dark, s*ey, ep, .965).scale.set(.85, 1.3, .5);
+      put(ball(R*.034, 10), white, s*ey+.045, ep+.075, 1.02);
+    } else {
+      put(ball(R*.17, 18), white, s*ey, ep, .925).scale.set(1.15, .80, .5);
+      put(ball(R*.09, 14), dark, s*ey*.96, ep, .995).scale.set(.85, 1, .4);
+    }
+    const br = put(new THREE.CapsuleGeometry(R*.045, R*.23, 4, 8).rotateZ(Math.PI/2), c.style === 'bald' ? dark : hairM, s*ey*1.03, ep+(style === 'toy' ? .27 : .24), 1.0);
+    br.rotation.z = s*(style === 'toy' ? -.12 : .16);
+  }
+  put(ball(R*(style === 'toy' ? .10 : .12), 16), skin, 0, -.10, style === 'toy' ? 1.02 : 1.0, true).scale.set(.9, style === 'toy' ? .8 : 1.5, 1);
+  const lip = new THREE.TorusGeometry(R*.20, R*.030, 8, 20, Math.PI*.66).rotateZ(Math.PI*1.17);
+  put(lip, M('lip', '#6b2a22'), 0, style === 'toy' ? -.20 : -.27, .985);
+  if (c.beard) {
+    const bm = M('beard', c.hair, { rough:.8, coat:0 });
+    add(hd, shell(v => skull(v, rise(Math.min(v.z+.1, -.30-Math.max(0, v.z-.55)*.42+Math.abs(v.x)*.36-v.y), 1.045)), 1), bm, 0, 0, 0, false);
+  }
+  if (c.acc.earring) put(ball(R*.07, 10), M('silver', '#dfe6ee', { rough:.15, coat:1 }), -1.5, -.26, 1.06);
+
+  // hair: a cap that dives under the skin below the hairline, plus each style's own volume
+  const line = v => { const f = (v.z+1)/2; return -.42 + f*f*.98 - Math.abs(v.x)*.10*f; };
+  const capHair = (k, material = hairM, lift = () => 0) => add(hd, shell(v => skull(v, rise(v.y-line(v), k+lift(v))), 1), material, 0, 0, 0, style !== 'poly');
+  const tuft = (yaw, pitch, r, len, tilt = 0) => { const p = skull(dir(yaw, pitch), 1.0), o = add(hd, new THREE.ConeGeometry(r, len, style === 'poly' ? 4 : 14).translate(0, len*.38, 0), hairM, p.x, p.y, p.z);
+    o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p.clone().normalize().add(new THREE.Vector3(0, .2, tilt)).normalize()); return o; };
+  if (c.style === 'short') {
+    capHair(1.08, hairM, v => Math.max(0, v.y)*.10);
+    for (const [y, p, r, l] of [[-.62,.80,.24,.42],[-.30,.86,.27,.50],[.05,.88,.28,.54],[.40,.85,.26,.48],[.72,.76,.22,.38],[-1.1,.95,.26,.40],[1.1,.95,.26,.40],[0,1.25,.32,.46],[2.2,1.0,.28,.36],[-2.2,1.0,.28,.36]]) tuft(y, p, R*r, R*l, .75);
+  } else if (c.style === 'afro') {
+    const g = shell(v => { const n = Math.sin(v.x*17)*Math.sin(v.y*15+1)*Math.sin(v.z*16+2)*.05, k = .9+(.56+n)*THREE.MathUtils.smoothstep(v.y-line(v), -.06, .22); const q = skull(v, k); q.y += R*.13; return q; }, 1);
+    add(hd, g, hairM);
+  } else if (c.style === 'mohawk') {
+    capHair(1.025, M('shaved', '#' + new THREE.Color(c.skin).lerp(new THREE.Color(c.hair), .34).getHexString(), { rough:.8, coat:0 }));
+    for (let i = 0; i < 8; i++) { const a = .72+i*.30, p = skull(new THREE.Vector3(0, Math.sin(a), Math.cos(a)), 1.0), h = R*(.62-.035*Math.abs(i-2.5)*2);
+      const o = add(hd, new THREE.ConeGeometry(R*.20, h, style === 'poly' ? 4 : 14).translate(0, h*.36, 0), hairM, p.x, p.y, p.z); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p.clone().normalize()); o.scale.x = .7; }
+  } else if (c.style === 'ponytail') {
+    capHair(1.09);
+    const tail = joint(hd, 0, R*.52*D.hy, -R*.98); rig.tail = tail;
+    const tie = add(tail, new THREE.TorusGeometry(R*.15, R*.07, 8, 18), trim); tie.rotation.x = .5;
+    const t = add(tail, limbGeo(R*.17, R*.07, R*1.15, seg, R*.13), hairM, 0, 0, -R*.10); t.rotation.x = .38;
+  } else if (c.style === 'dreads') {
+    capHair(1.09); rig.locks = [];
+    for (let row = 0; row < 2; row++) for (let i = 0; i < 11; i++) {
+      const yaw = 1.05+i/10*(Math.PI*2-2.1), p = skull(dir(yaw, .42-row*.36), 1.04), g = joint(hd, p.x, p.y, p.z);
+      add(g, limbGeo(R*.115, R*.075, R*(1.0-row*.12), style === 'poly' ? 5 : 12), hairM);
+      g.rotation.set(-Math.cos(yaw)*.22, 0, Math.sin(yaw)*.22); rig.locks.push(g);
+    }
+  }
+  if (c.acc.headband) {
+    const y = .40, g = shell(v => { return skull(v, rise(.12-Math.abs(v.y-y+.06*(1-v.z)), c.style === 'afro' && v.z < .3 ? 1.02 : 1.10)); }, 2);
+    add(hd, g, M('band', c.acc.headband), 0, 0, 0, false);
+  }
+
+  // same height for everyone, whatever the style's proportions
+  const tall = D.hip+D.torso+.07+R*D.hy*1.93;
+  root.scale.setScalar(1.72*(1+(c.build-1)*.35)/tall);
+  rig.sole = .085*(.075*L/.075)*root.scale.y*1.05;
+  return rig;
+}
+
+// ---------- poses: legs and arms are [left, right]; forward is a negative x rotation ----------
+const ease = k => { k = Math.min(1, Math.max(0, k)); return k*k*(3-2*k); };
+function pose(rig, name, t) {
+  const { body, chest, leg, knee, foot, arm, elbow, head, root, D } = rig, toy = D === DIM.toy;
+  const out = toy ? .42 : .20;             // arms clear the round toy body
+  let jump = 0; const set = (o, x = 0, y = 0, z = 0) => o.rotation.set(x, y, z);
+  set(body); set(chest); set(head);
+  for (const i of [0, 1]) { const s = i ? 1 : -1;
+    if (name === 'run') { const p = t*8.5+(i ? Math.PI : 0), w = Math.sin(p);
+      set(leg[i], -w*.85-.12, 0, s*.02); set(knee[i], .35+Math.max(0, Math.cos(p+.5+Math.PI))*1.25); set(foot[i], w < 0 ? .35 : -.1);
+      set(arm[i], w*.95, 0, s*out*.8); set(elbow[i], -1.45); }
+    else if (name === 'celebrate') { const q = Math.sin(t*6);
+      set(leg[i], i ? -.55 : .1, 0, s*.14); set(knee[i], i ? 1.0 : .15); set(foot[i], .2);
+      set(arm[i], -.15, 0, s*(2.45+q*.1)); set(elbow[i], 0, 0, s*.35); }
+    else if (name === 'keeper') { set(leg[i], -.62, 0, s*.38); set(knee[i], .92); set(foot[i], -.30, 0, -s*.3); set(arm[i], -.75, 0, s*(1.02+Math.sin(t*3)*.05)); set(elbow[i], -.72, 0, s*.1); }
+    else { set(leg[i], 0, 0, s*.07); set(knee[i], .04); set(foot[i], -.04, 0, -s*.07); set(arm[i], -.06+Math.sin(t*1.8)*.03, 0, s*out); set(elbow[i], -.28); }
+  }
+  let ball = { x:.34, y:.11, z:.24 };
+  if (name === 'run') { chest.rotation.x = .16; chest.rotation.y = Math.sin(t*8.5)*.16; head.rotation.x = -.12; jump = Math.abs(Math.cos(t*8.5))*.05; ball = { x:.08, y:.11, z:.62+Math.sin(t*4)*.08, spin:t*8 }; }
+  if (name === 'celebrate') { jump = Math.max(0, Math.sin(t*6))*.16; head.rotation.x = -.18; }
+  if (name === 'keeper') { chest.rotation.x = .30; head.rotation.x = -.26; ball = { x:0, y:.11, z:.95 }; }
+  if (name === 'kick') {
+    const k = (t%1.9)/1.9, back = ease(k/.26), hit = ease((k-.26)/.14), rest = ease((k-.55)/.35), q = (-back+2.1*hit)*(1-rest);
+    set(leg[1], q > 0 ? -q*1.15 : -q*.95, 0, .10); set(knee[1], q > 0 ? .25*(1-q) : .2-q*1.25); set(foot[1], .55*(1-rest));
+    set(leg[0], -.18*(1-rest), 0, -.06); set(knee[0], .32*(1-rest)); set(foot[0], -.14*(1-rest));
+    set(arm[0], -q*.7, 0, -(out+.75*(1-rest))); set(elbow[0], -.4); set(arm[1], q*.6, 0, out+.45*(1-rest)); set(elbow[1], -.5);
+    chest.rotation.set(q > 0 ? .16*q : -.05, -q*.30, 0); head.rotation.x = .14*(1-rest);
+    const fly = Math.max(0, (k-.36)/.34); ball = { x:.20-fly*.2, y:.11+Math.sin(Math.min(1, fly)*Math.PI*.55)*1.1, z:.50+fly*5, spin:-fly*20, hide:fly > 1 };
+  }
+  if (rig.tail) rig.tail.rotation.set(Math.sin(t*(name === 'run' ? 8.5 : 2))*.12+(name === 'run' ? .5 : 0), 0, Math.sin(t*2.2)*.08);
+  // stand on whichever boot is lowest
+  root.position.y = 0; root.updateMatrixWorld(true);
+  const v = new THREE.Vector3(), low = Math.min(...foot.map(f => f.getWorldPosition(v).y));
+  root.position.y = rig.sole - low + jump;
+  return ball;
+}
+
+// ---------- scene ----------
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight('#eef8ff', '#cdb98f', 1.75));
+const sun = new THREE.DirectionalLight('#fff3d6', 2.7); sun.position.set(-2.4, 4.6, 3.4); sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left:-1.8, right:1.8, top:2.4, bottom:-1.4, near:1, far:12 }); sun.shadow.radius = 5; sun.shadow.bias = -.0006; sun.shadow.normalBias = .012;
+scene.add(sun);
+const rim = new THREE.DirectionalLight('#bfe6ff', 1.3); rim.position.set(2.5, 2.4, -3); scene.add(rim);
+
+const pitch = new THREE.Group(); scene.add(pitch);
+{
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1024; const g = cv.getContext('2d');
+  for (let i = 0; i < 8; i++) { g.fillStyle = i%2 ? '#52ab2b' : '#48a125'; g.fillRect(0, i*128, 1024, 128); }
+  for (let i = 0; i < 26000; i++) { g.fillStyle = Math.random() < .5 ? 'rgba(200,255,150,.10)' : 'rgba(10,60,0,.13)'; g.fillRect(Math.random()*1024, Math.random()*1024, 2, 4); }
+  g.strokeStyle = 'rgba(255,255,255,.94)'; g.lineWidth = 11; g.beginPath(); g.arc(512, 512, 150, 0, 7); g.stroke();
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshLambertMaterial({ map:t })); f.rotation.x = -Math.PI/2; f.receiveShadow = true; pitch.add(f);
+}
+const football = new THREE.Group();
+{
+  const w = new THREE.MeshStandardMaterial({ color:'#ffffff', roughness:.45 }), k = new THREE.MeshStandardMaterial({ color:'#1b1b1b', roughness:.5, side:THREE.DoubleSide });
+  const s = new THREE.Mesh(new THREE.SphereGeometry(.11, 32, 24), w); s.castShadow = true; football.add(s);
+  const ip = new THREE.IcosahedronGeometry(1, 0).attributes.position, seen = [];
+  for (let i = 0; i < ip.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(ip, i); if (seen.some(q => q.distanceTo(v) < .01)) continue; seen.push(v);
+    // a pentagon wrapped onto the ball
+    const pg = new THREE.RingGeometry(.0001, 1, 40, 5), q = pg.attributes.position;
+    for (let j = 0; j < q.count; j++) { const x = q.getX(j), y = q.getY(j), a = Math.atan2(y, x), side = (a+Math.PI*2)%(Math.PI*.4)-Math.PI*.2, e = Math.hypot(x, y)*.40*Math.cos(Math.PI/5)/Math.cos(side);
+      q.setXYZ(j, Math.sin(e)*Math.cos(a)*.1112, Math.cos(e)*.1112, Math.sin(e)*Math.sin(a)*.1112); }
+    pg.computeVertexNormals();
+    const p = new THREE.Mesh(pg, k); p.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v); football.add(p); }
+}
+scene.add(football);
+
+const cache = new Map();
+const rigOf = (c, st) => { const k = c.id+st; if (!cache.has(k)) { const r = build(c, st); r.turn = new THREE.Group(); r.turn.add(r.root); r.turn.visible = false; scene.add(r.turn); cache.set(k, r); } return cache.get(k); };
+const only = r => { for (const q of cache.values()) q.turn.visible = q === r; };
+
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas:$('view'), antialias:true, alpha:true }); }
+catch (e) { $('load').textContent = 'הדפדפן הזה לא תומך בתלת־ממד (WebGL).'; throw e; }
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const cam = new THREE.PerspectiveCamera(26, 1, .1, 60);
+
+const S = { char:CAST[0], style:'toy', pose:CAST[0].pose, yaw:-.45, spin:0 };
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// a still of one character, copied into a small 2D canvas
+function snap(cv, c, st, name, yaw, t, { w, h, y = .9, dist = 5.2, fov = 24, high = 0, ground = false } = {}) {
+  const r = rigOf(c, st); only(r); pitch.visible = ground; football.visible = false;
+  pose(r, name, t); r.turn.rotation.y = yaw;
+  const k = new THREE.PerspectiveCamera(fov, w/h, .1, 60); k.position.set(0, y+high, dist); k.lookAt(0, y, 0);
+  renderer.setPixelRatio(1); renderer.setSize(w, h, false); renderer.render(scene, k);
+  cv.width = w; cv.height = h; cv.getContext('2d').drawImage(renderer.domElement, 0, 0);
+}
+function stills() {
+  $('cast').querySelectorAll('canvas').forEach((cv, i) => snap(cv, CAST[i], S.style, 'idle', -.4, 0, S.style === 'toy' ? { w:260, h:260, y:1.34, dist:4.1, fov:20 } : { w:260, h:260, y:1.40, dist:3.2, fov:20 }));
+  $('turn').querySelectorAll('canvas').forEach((cv, i) => snap(cv, S.char, S.style, 'idle', [0, -.8, -Math.PI/2, Math.PI][i], 0, { w:360, h:600, y:.9, dist:5.4, fov:23 }));
+  size();
+}
+// everyone at the size they have on the pitch, seen from the game's high camera
+function gameSize() {
+  STYLES.forEach((st, i) => {
+    const cv = $('cmp').querySelectorAll('canvas')[i], d = 2, W = Math.round(cv.clientWidth*d), H = 96*d; cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'); for (let q = 0; q*70 < W; q++) { g.fillStyle = q%2 ? '#52ab2b' : '#48a125'; g.fillRect(q*70, 0, 70, H); }
+    const tmp = document.createElement('canvas');
+    CAST.forEach((c, j) => { snap(tmp, c, st.id, c.pose, -.5+j*.2, .55, { w:150, h:150, y:.92, dist:5, fov:28, high:2.6 });
+      const x = W*(j+.5)/CAST.length; g.fillStyle = 'rgba(0,25,0,.32)'; g.beginPath(); g.ellipse(x+8, H/2+42, 26, 9, 0, 0, 7); g.fill(); g.drawImage(tmp, x-60, H/2-60, 120, 120); });
+  });
+  size();
+}
+function size() {
+  const v = $('view'), w = v.clientWidth, h = v.clientHeight;
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(w, h, false);
+  cam.aspect = w/h; const back = Math.max(5.1, 3.1/Math.min(1, w/h)); cam.position.set(0, 1.35, back); cam.lookAt(0, .93, 0); cam.updateProjectionMatrix();
+}
+
+const press = () => {
+  for (const [id, val] of [['styles', S.style], ['poses', S.pose], ['cast', S.char.id]]) for (const b of $(id).children) b.setAttribute('aria-pressed', b.dataset.v === val);
+  $('name').textContent = S.char.name; $('role').textContent = S.char.role;
+};
+$('styles').innerHTML = STYLES.map(s => `<button data-v="${s.id}">${s.name}</button>`).join('');
+$('poses').innerHTML = POSES.map(p => `<button data-v="${p[0]}">${p[1]}</button>`).join('');
+$('cast').innerHTML = CAST.map(c => `<button data-v="${c.id}"><canvas></canvas>${c.name}</button>`).join('');
+$('turn').innerHTML = ['חזית', 'שלושה רבעים', 'צד', 'גב'].map(n => `<figure><canvas></canvas>${n}</figure>`).join('');
+$('cmp').innerHTML = STYLES.map(s => `<div><canvas role="img" aria-label="כל הדמויות בסגנון ${s.name} בגודל שלהן במשחק"></canvas><h3>${s.name}</h3><p>${s.text}</p></div>`).join('');
+const pick = (id, fn) => $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { fn(b.dataset.v); press(); } });
+pick('styles', v => { S.style = v; stills(); });
+pick('poses', v => { S.pose = v; });
+pick('cast', v => { S.char = CAST.find(c => c.id === v); S.pose = S.char.pose; stills(); });
+
+const view = $('view'); let drag = null;
+view.addEventListener('pointerdown', e => { drag = e.clientX; S.spin = 0; view.setPointerCapture(e.pointerId); });
+view.addEventListener('pointermove', e => { if (drag == null) return; const d = (e.clientX-drag)*.011; S.yaw += d; S.spin = d; drag = e.clientX; });
+for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, () => { drag = null; });
+view.addEventListener('keydown', e => { const d = { ArrowLeft:-.25, ArrowRight:.25 }[e.key]; if (d) { S.yaw += d; e.preventDefault(); } });
+const ro = new ResizeObserver(() => size()); ro.observe(view);
+
+await Promise.race([document.fonts.load('900 40px Rubik'), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
+window.sketch = { S, press, stills };
+press(); stills(); gameSize(); $('load').remove();
+const t0 = performance.now();
+renderer.setAnimationLoop(now => {
+  if (drag == null) { S.yaw += S.spin; S.spin *= .94; }
+  const r = rigOf(S.char, S.style); only(r); pitch.visible = true;
+  const b = pose(r, S.pose, still ? .55 : (now-t0)/1000);
+  r.turn.rotation.y = S.yaw; pitch.rotation.y = S.yaw;
+  football.visible = !b.hide; football.position.set(b.x, b.y, b.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), S.yaw); football.rotation.set(b.spin || .4, S.yaw, 0);
+  renderer.render(scene, cam);
+});
+</script>
+</body>
+</html>

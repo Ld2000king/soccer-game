@@ -364,6 +364,7 @@
           <div id="timing-marker" class="timing-marker"></div>
         </div>
       </div>
+      <canvas id="training-swipe" class="hidden" width="320" height="150"></canvas>
       <button id="btn-timing-hit" class="btn btn-primary btn-lg">בצע!</button>
       <div id="training-result" class="training-result"></div>
     </div>
@@ -403,12 +404,16 @@
 
         <div id="aim-mode" class="hidden">
           <canvas id="aim-canvas" width="320" height="220"></canvas>
-          <p id="aim-hint" class="aim-hint">גע ברשת כדי לבחור כיוון</p>
+          <p id="aim-hint" class="aim-hint">החלק מהכדור לשער</p>
         </div>
 
         <div id="corner-mode" class="hidden">
           <canvas id="corner-canvas" width="320" height="200"></canvas>
-          <p id="corner-hint" class="aim-hint">גע במקום שאליו תרצה לשלוח את הכדור</p>
+          <p id="corner-hint" class="aim-hint">החלק מהכדור לרחבה</p>
+        </div>
+
+        <div id="pass-mode" class="hidden">
+          <p id="pass-hint" class="aim-hint">החלק מהכדור אל שחקן פנוי</p>
         </div>
 
         <div id="dribble-mode" class="hidden">
@@ -509,7 +514,9 @@
 <script src="js/comic.js"></script>
 <script src="js/pitch.js"></script>
 <script src="js/situation.js"></script>
+<script src="js/swipe.js"></script>
 <script src="js/aim.js"></script>
+<script src="js/pass.js"></script>
 <script src="js/dribble.js"></script>
 <script src="js/corner.js"></script>
 <script src="js/casino.js"></script>

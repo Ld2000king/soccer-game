@@ -179,14 +179,14 @@ const MatchController = {
     const ctx = this.ctx, p = ctx.p;
     const keeper = p.position==="GK", taker = p.position==="FWD" || p.position==="MID";
     const titles = {
-      shoot:"הזדמנות סיום! בחר לאן לבעוט",
-      pass:"מסירה חדה לרשת! תזמן את המסירה",
+      shoot:"הזדמנות סיום! החלק לשער",
+      pass:"מסירת מפתח! החלק אל שחקן פנוי",
       dribble:"מגן מולך! החלק כדי לעבור אותו",
       defend:"התקפה מסוכנת עלייך להתערב!",
-      save:"בעיטה לעברך! בחר לאן לצלול",
-      penalty: keeper ? "פנדל נגדך! בחר לאן לצלול" : "פנדל! בחר לאן לבעוט",
-      freekick: keeper ? "בעיטה חופשית נגדך! בחר לאן לצלול" : "בעיטה חופשית! בחר לאן לבעוט",
-      corner: taker ? "קרן! בחר לאן לשלוח את הכדור" : "קרן נגדך! תזמן את הניקוי",
+      save:"בעיטה לעברך! החלק כדי לצלול",
+      penalty: keeper ? "פנדל נגדך! החלק כדי לצלול" : "פנדל! החלק לשער",
+      freekick: keeper ? "בעיטה חופשית נגדך! החלק כדי לצלול" : "בעיטה חופשית! החלק לשער",
+      corner: taker ? "קרן! החלק את הכדור לרחבה" : "קרן נגדך! תזמן את הניקוי",
     };
     this._logEvent(`🔥 ${ctx.minute}' — הכדור אצלך! ${titles[ev.type]}`, {key:true});
     $("#minigame-title").textContent = `${ctx.minute}' — ${titles[ev.type]}`;
@@ -194,6 +194,7 @@ const MatchController = {
     $("#aim-mode").classList.add("hidden");
     $("#dribble-mode").classList.add("hidden");
     $("#corner-mode").classList.add("hidden");
+    $("#pass-mode").classList.add("hidden");
 
     // both sides wear their own club's colours, with the opponent changing
     // strip if the two shirts are too close to tell apart
@@ -243,6 +244,17 @@ const MatchController = {
         corner.stop();
         this._finishKeyMoment(ev.type, score, detail);
       });
+    } else if(ev.type==="pass"){
+      // played on the pitch itself: the panel is only a caption, the swipe can start anywhere
+      $("#pass-mode").classList.remove("hidden");
+
+      const heroSkill = Career.overall() + p.reputation/4;
+      const oppClub = ctx.myIsHome ? ctx.awayClub : ctx.homeClub;
+      const pass = new PassSwipe($("#minigame-overlay"), $("#pass-hint"), {view:SituationView, mySkill:heroSkill, oppSkill:oppClub.rating, chemistry:Career.rel("team")});
+      pass.start((score, detail)=>{
+        pass.stop();
+        this._finishKeyMoment(ev.type, score, detail);
+      });
     } else if(ev.type==="dribble"){
       $("#dribble-mode").classList.remove("hidden");
 
@@ -258,9 +270,7 @@ const MatchController = {
       $("#timing-mode").classList.remove("hidden");
 
       const bar = new TimingBar($("#match-timing-track"), $("#match-timing-zone"), $("#match-timing-marker"));
-      const chemistry = Career.rel("team");
-      const zoneWidth = (ev.type==="defend" || ev.type==="corner") ? 30 : Math.max(10, Math.min(34, 20 + (chemistry-50)/5));
-      bar.setZone(zoneWidth, 30+Math.random()*40);
+      bar.setZone(30, 30+Math.random()*40);
       bar.speed = 1.6 + Career.overall()/100;
       bar.start();
 
@@ -350,7 +360,9 @@ const MatchController = {
         this._goalScored(heroSide, p.position==="GK");
         p.reputation += 1;
       } else {
-        this._logEvent(`${ctx.minute}' — המסירה של ${p.name} לא הגיעה ליעדה.`);
+        this._logEvent(detail && detail.result==="cut"
+          ? `${ctx.minute}' — המסירה של ${p.name} נחטפה בדרך.`
+          : `${ctx.minute}' — המסירה של ${p.name} לא הגיעה ליעדה.`);
       }
     } else if(type==="dribble"){
       if(success){

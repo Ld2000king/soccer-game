@@ -476,6 +476,16 @@ function playRoulette(betType){
 // ---------- TRAINING ----------
 let currentTraining = null;
 let trainingBar = null;
+let trainingPad = null;
+
+// shooting and passing drills are kicked with a swipe; the rest keep the button
+function setTrainingInput(){
+  const kick = currentTraining.id==="shooting" || currentTraining.id==="passing";
+  if(trainingPad){ trainingPad.stop(); trainingPad = null; }
+  $("#training-swipe").classList.toggle("hidden", !kick);
+  $("#btn-timing-hit").classList.toggle("hidden", kick);
+  if(kick){ trainingPad = new SwipePad($("#training-swipe"), resolveTraining); trainingPad.start(); }
+}
 
 function startTrainingFlow(){
   const p = Career.state.player;
@@ -491,6 +501,7 @@ function startTrainingFlow(){
       $$("#training-stat-picker .chip").forEach(c=>c.classList.remove("selected"));
       chip.classList.add("selected");
       $("#training-desc").textContent = currentTraining.desc;
+      if(trainingBar.running) setTrainingInput();
     });
   });
 
@@ -502,6 +513,7 @@ function startTrainingFlow(){
   trainingBar.setZone(24, 40 + Math.random()*20);
   trainingBar.speed = 1.2 + Career.overall()/120; // higher overall = slightly faster (harder)
   trainingBar.start();
+  setTrainingInput();
 
   showScreen("screen-training");
 }
@@ -513,7 +525,7 @@ function resolveTraining(){
   const verdict = score>0.85 ? "מושלם! 💪" : score>0.5 ? "טוב מאוד" : score>0.2 ? "בסדר" : "פספוס כמעט מוחלט";
   $("#training-result").textContent = `${verdict} — ${currentTraining.label}: ${gain>0? "+"+gain : "0"}`;
   Career.save();
-  setTimeout(()=>{ goDashboard(); }, 1100);
+  setTimeout(()=>{ if(trainingPad){ trainingPad.stop(); trainingPad = null; } goDashboard(); }, 1100);
 }
 
 // ---------- TRANSFER ----------

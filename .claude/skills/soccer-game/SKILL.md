@@ -225,6 +225,12 @@ The user's player is customisable: hair style, hair colour, skin tone and boot c
   - The pitch camera and the aim canvas both look at the goal from behind the ball, so a zone's column is its screen side.
   - Never pick a random side in an outcome when a choice exists.
   - Don't pre-place an aim target on the pitch; it reads as a hint for a fixed side. The target ring appears on the chosen spot.
+- **Every kick, pass and dive is a swipe, never a tap on a target or a button** (`js/swipe.js`: `SwipeInput`, `drawSwipeArrow`, `drawSwipeGhost`, `SwipePad`).
+  - Read the swipe as a vector from wherever the finger lands. Show the live arrow and light up what it points at. A swipe that is too short or goes the wrong way is refused with a hint, never resolved.
+  - Shots: direction picks the column, length picks low or high. Dives: the direction of the swipe. Corners: direction and length pick the landing spot.
+  - Passes (`js/pass.js`) are swiped on the big pitch, with no panel canvas. Opponents patrol the lanes; `detail` is `{result:'ok'|'cut'|'miss', mate, cutter, to}`.
+  - The shooting and passing drills in training use `SwipePad`. Only tackles, corner clearances and the other drills use the timing button.
+- 3D character sketches (three candidate styles) are in `sketches/characters-3d.html`. They are not used by the game yet.
 - **Moment types and who gets them** (`MatchController.weightsForPosition`):
   - `shoot`, `pass`, `dribble`, `defend`, `save`.
   - `penalty`: you shoot it as FWD or MID, and face it as GK. It is the aim minigame with the penalty layout, and the taker runs up before the strike.

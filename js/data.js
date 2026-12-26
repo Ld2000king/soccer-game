@@ -100,8 +100,8 @@ const POSITIONS = {
 
 const TRAININGS = [
   { id:"pace", label:"אימון מהירות", stat:"pace", desc:"רוץ ספרינטים ותפוס את המחוג באזור הירוק כדי לשפר מהירות." },
-  { id:"shooting", label:"אימון בעיטות", stat:"shooting", desc:"תזמן את הבעיטה בול באזור הירוק כדי לשפר עוצמת סיום." },
-  { id:"passing", label:"אימון מסירות", stat:"passing", desc:"תזמן את המסירה בדיוק כדי לשפר את חדות המשחק שלך." },
+  { id:"shooting", label:"אימון בעיטות", stat:"shooting", desc:"החלק את הכדור קדימה בול כשהמחוג באזור הירוק כדי לשפר עוצמת סיום." },
+  { id:"passing", label:"אימון מסירות", stat:"passing", desc:"החלק את הכדור קדימה כשהמחוג באזור הירוק כדי לשפר את חדות המשחק שלך." },
   { id:"dribbling", label:"אימון כדרור", stat:"dribbling", desc:"עבור בין הקונוסים בתזמון מושלם לשיפור כדרור." },
   { id:"defending", label:"אימון הגנה", stat:"defending", desc:"תזמן את ההתערבות בדיוק כדי לשפר הגנה." },
   { id:"physical", label:"אימון כוח", stat:"physical", desc:"תזמן את ההרמה בדיוק כדי לשפר כושר גופני." },
