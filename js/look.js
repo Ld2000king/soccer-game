@@ -23,7 +23,14 @@ class LookPreview{
     this.pose = "idle";
     this.raf = null;
     this.noise = null;
+    this.yaw = -.35;
+    // drag sideways to turn the player round, tap to change pose
+    let from = null, moved = 0;
+    canvas.addEventListener("pointerdown", (ev)=>{ from = ev.clientX; moved = 0; try{ canvas.setPointerCapture(ev.pointerId); }catch(e){} });
+    canvas.addEventListener("pointermove", (ev)=>{ if(from==null) return; const d = ev.clientX-from; from = ev.clientX; moved += Math.abs(d); this.yaw += d*.012; });
+    for(const n of ["pointerup", "pointercancel"]) canvas.addEventListener(n, ()=>{ from = null; });
     canvas.addEventListener("click", ()=>{
+      if(moved > 6) return;
       this.pose = POSES[(POSES.indexOf(this.pose)+1) % POSES.length];
     });
   }
@@ -61,7 +68,7 @@ class LookPreview{
 
     const figH = H*0.74;
     SoccerKit.drawFigure(ctx, W/2, H*0.93, figH, this.getKit(), this.getLook(),
-      { pose:this.pose, seed:0.4 }, t);
+      { pose:this.pose, seed:0.4, yaw:this.yaw }, t);
   }
 }
 
@@ -92,7 +99,7 @@ function mountLookEditor(root, { look, getKit, resolve, onChange }){
   root.appendChild(canvas);
   const hint = document.createElement("div");
   hint.className = "look-hint";
-  hint.textContent = "לחץ על השחקן כדי לראות אותו בתנועה";
+  hint.textContent = "גרור כדי לסובב, לחץ כדי לראות אותו בתנועה";
   root.appendChild(hint);
 
   const controls = document.createElement("div");
@@ -253,7 +260,7 @@ function renderAvatar(el, p){
   if(!c){
     el.textContent = "";
     c = document.createElement("canvas");
-    c.width = c.height = 84;
+    c.width = c.height = 168;
     c.className = "avatar-canvas";
     el.appendChild(c);
   }
@@ -263,3 +270,9 @@ function renderAvatar(el, p){
   ctx.fillRect(0,0,c.width,c.height);
   SoccerKit.drawBust(ctx, c.width/2, c.height+2, c.width*0.98, lookKit(p.clubId), Career.playerLook(), 0);
 }
+
+// the avatar is drawn once, so draw it again when the 3D players arrive
+window.addEventListener("players-ready", ()=>{
+  const el = $("#hud-avatar");
+  if(el && Career.state && Career.state.player) renderAvatar(el, Career.state.player);
+});

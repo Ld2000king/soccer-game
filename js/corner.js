@@ -24,7 +24,7 @@ class CornerPick{
     this.atkSkill = atkSkill;
     this.defSkill = defSkill;
     this.sit = sit;
-    this.W = canvas.width; this.H = canvas.height;
+    Object.assign(this, hiDpi(canvas));   // W, H, and k device pixels per unit
     this.S = 6;                                   // px per metre
     this.xmin = sit.cornerSide > 0 ? 14.5 : 0.2;  // the corner being taken stays on the edge of the frame
     this.ymin = -6;
@@ -143,15 +143,16 @@ class CornerPick{
   _backdrop(){
     if(this._bg) return this._bg;
     const W=this.W, H=this.H, S=this.S, P=SoccerKit.PAL;
-    const c = document.createElement("canvas"); c.width=W; c.height=H;
+    const k = this.k, c = document.createElement("canvas"); c.width=W*k; c.height=H*k;
     const g = c.getContext("2d");
+    g.scale(k, k);
     for(let i=0;i<9;i++){
       g.fillStyle = i%2 ? P.grassA : P.grassB;
       g.fillRect(0, H/9*i, W, H/9+1);
     }
     g.fillStyle = SoccerKit.makeNoisePattern(g); g.fillRect(0,0,W,H);
     // world → canvas for the markings
-    g.setTransform(S,0,0,S, -this.xmin*S, -this.ymin*S);
+    g.setTransform(S*k,0,0,S*k, -this.xmin*S*k, -this.ymin*S*k);
     g.strokeStyle = "rgba(255,255,255,.94)"; g.lineWidth = 0.2;
     g.strokeRect(13.84, 0, 40.32, 16.5);
     g.strokeRect(24.84, 0, 18.32, 5.5);
@@ -165,7 +166,7 @@ class CornerPick{
     // the goal: posts and a diamond net behind the line
     g.fillStyle = "rgba(255,255,255,.14)"; g.fillRect(30.34, -2.2, 7.32, 2.2);
     g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 0.08;
-    for(let k=-2.2; k<=7.32; k+=0.9){ g.beginPath(); g.moveTo(30.34+k, -2.2); g.lineTo(30.34+k+2.2, 0); g.moveTo(30.34+k+2.2, -2.2); g.lineTo(30.34+k, 0); g.stroke(); }
+    for(let n=-2.2; n<=7.32; n+=0.9){ g.beginPath(); g.moveTo(30.34+n, -2.2); g.lineTo(30.34+n+2.2, 0); g.moveTo(30.34+n+2.2, -2.2); g.lineTo(30.34+n, 0); g.stroke(); }
     g.strokeStyle = "#fff"; g.lineWidth = 0.32;
     g.beginPath(); g.moveTo(30.34, 0); g.lineTo(30.34, -2.2); g.lineTo(37.66, -2.2); g.lineTo(37.66, 0); g.stroke();
     return (this._bg = c);
@@ -173,9 +174,9 @@ class CornerPick{
 
   _draw(t){
     const ctx = this.ctx, W=this.W, H=this.H, sit=this.sit;
-    ctx.setTransform(1,0,0,1,0,0);
+    ctx.setTransform(this.k,0,0,this.k,0,0);
     ctx.clearRect(0,0,W,H);
-    ctx.drawImage(this._backdrop(), 0, 0);
+    ctx.drawImage(this._backdrop(), 0, 0, W, H);
 
     // players, back to front, as they stand on the pitch
     const figs = sit.players.slice().sort((a,b)=> a.y - b.y);
@@ -184,7 +185,7 @@ class CornerPick{
       const team = sit[pl.team];
       const kit = pl.role==="gk" ? (team.gkKit || SoccerKit.KITS.keeper) : team.kit;
       const look = pl.look || { skin:["#f2caa4", "#e3a97f", "#c0864f", "#8a5530"][i%4], hair:["#1e1611", "#4a3021", "#d9b45a"][i%3], style:"short" };
-      SoccerKit.drawFigure(ctx, p.x, p.y + 4, 24, kit, look, { pose: pl.pose==="keeper" ? "keeper" : "idle", seed:i*1.3, facing:"right", marker: pl.marker }, t);
+      SoccerKit.drawFigure(ctx, p.x, p.y + 4, 24, kit, look, { pose: pl.pose==="keeper" ? "keeper" : "idle", seed:i*1.3, facing:"right", role: pl.role, num: pl.num, elev:.5, yaw: Math.atan2(sit.ball.x - pl.x, sit.ball.y - pl.y), marker: pl.marker }, t);
     });
 
     // the three delivery targets; the one the swipe points at lights up

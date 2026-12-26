@@ -1,4 +1,4 @@
-const CACHE_NAME = "star-striker-v17-swipe";
+const CACHE_NAME = "star-striker-v18-lowpoly";
 const ASSETS = [
   "./",
   "./index.html",
@@ -8,6 +8,10 @@ const ASSETS = [
   "./js/crest.js",
   "./js/engine.js",
   "./js/comic.js",
+  "./js/lowpoly.js",
+  "./js/lowpoly-pose.js",
+  "./js/vendor/three.module.min.js",
+  "./models/players.bin",
   "./js/pitch.js",
   "./js/situation.js",
   "./js/look.js",
@@ -46,6 +50,11 @@ self.addEventListener("activate", (event)=>{
 // cache only when offline.
 self.addEventListener("fetch", (event)=>{
   if(event.request.method !== "GET") return;
+  // the 3D library never changes under its name, so don't download it again on every visit
+  if(new URL(event.request.url).pathname.includes("/js/vendor/")){
+    event.respondWith(caches.match(event.request).then(hit=> hit || fetch(event.request)));
+    return;
+  }
   event.respondWith(
     fetch(event.request).then(resp=>{
       if(resp.ok && resp.type==="basic"){

@@ -984,7 +984,7 @@ body{
 .look-preview{
   display:block; width:100%; max-width:320px; height:250px; margin:6px auto 0;
   border-radius:18px; border:2px solid #0b0d10; box-shadow:0 0 0 2px rgba(255,255,255,.12) inset, 0 8px 22px rgba(0,0,0,.4);
-  cursor:pointer; touch-action:manipulation;
+  cursor:grab; touch-action:pan-y;
 }
 .look-hint{text-align:center; font-size:11px; color:var(--text-dim); margin-top:6px;}
 .look-random{margin-top:10px;}

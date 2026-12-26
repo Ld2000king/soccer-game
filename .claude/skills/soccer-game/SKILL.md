@@ -161,7 +161,7 @@ Rules for all of them:
 ## Don'ts
 
 - No dark/neon/"premium dark" pitch: this style is **daylight, saturated, friendly**.
-- No realistic 3D models, stick figures, or coloured-circle tokens for players.
+- No realistic 3D models (the low-poly players are the approved 3D look), stick figures, or coloured-circle tokens for players.
 - No true perspective: keep the slight top-down tilt.
 - No thin/serif/rounded fonts: condensed bold slanted only.
 - Don't hide the goal or the ball's owner; every frame must be readable at phone size.
@@ -230,7 +230,12 @@ The user's player is customisable: hair style, hair colour, skin tone and boot c
   - Shots: direction picks the column, length picks low or high. Dives: the direction of the swipe. Corners: direction and length pick the landing spot.
   - Passes (`js/pass.js`) are swiped on the big pitch, with no panel canvas. Opponents patrol the lanes; `detail` is `{result:'ok'|'cut'|'miss', mate, cutter, to}`.
   - The shooting and passing drills in training use `SwipePad`. Only tackles, corner clearances and the other drills use the timing button.
-- 3D characters: the user chose **low poly**. The upgraded version is `sketches/lowpoly-3d.html` (lofted cross-sections, one tone per facet, contact shading baked per corner, about 4,000 to 5,500 triangles a player). The first three candidates are in `sketches/characters-3d.html`. The game does not use either yet.
+- **3D characters (low poly, in the game).**
+  - `js/lowpoly.js` draws `models/players.bin` with three.js (`js/vendor/`) into cached sprites and sets `window.LowPolyPlayers`. `SoccerKit.drawFigure` and `drawBust` use it when it is there; `js/comic.js` draws until it loads, and on devices without WebGL.
+  - Shapes, hairstyles and accessories live in `tools/build-players.mjs`. After changing one, run `node tools/build-players.mjs` and commit the new `players.bin`. A new hairstyle or accessory also needs a version in `js/comic.js`.
+  - Joints and poses are in `js/lowpoly-pose.js`; colours and materials are in `skinFor` in `js/lowpoly.js`.
+  - Extra `drawFigure` options: `yaw` (0 faces the viewer), `elev` (camera height), `num` (shirt number), `role`. On the pitch, `player.lookAt` turns a player toward a point.
+  - The approved sketch is `sketches/lowpoly-3d.html`; the first three candidates are in `sketches/characters-3d.html`.
 - **Moment types and who gets them** (`MatchController.weightsForPosition`):
   - `shoot`, `pass`, `dribble`, `defend`, `save`.
   - `penalty`: you shoot it as FWD or MID, and face it as GK. It is the aim minigame with the penalty layout, and the taker runs up before the strike.

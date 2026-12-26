@@ -41,7 +41,7 @@ class AimShootout{
     // opponent's when you are shooting at them
     this.keeperLook = keeperLook || { skin:"#e3a97f", hair:"#1e1611" };  // yours when you are the keeper
     this.keeperKit = keeperKit || { shirt:"#ffd23f", shorts:"#111111" };
-    this.W = canvas.width; this.H = canvas.height;
+    Object.assign(this, hiDpi(canvas));   // W, H, and k device pixels per unit
     this.locked = false;
     this.t = 0;
     this.phase = "idle"; // idle -> animating -> done
@@ -215,8 +215,9 @@ class AimShootout{
   _backdrop(){
     if(this._bg) return this._bg;
     const W=this.W, H=this.H, goalBottom = this._goalBottom();
-    const c = document.createElement("canvas"); c.width=W; c.height=H;
+    const k = this.k, c = document.createElement("canvas"); c.width=W*k; c.height=H*k;
     const g = c.getContext("2d"), r = SoccerKit.rng(11), P = SoccerKit.PAL;
+    g.scale(k, k);
     const crowdH = goalBottom*0.62, boardY = crowdH, boardH = goalBottom*0.13;
     g.fillStyle = "#30343b"; g.fillRect(0,0,W,crowdH);
     const cols = [this.keeperKit.shirt, "#ffffff", "#ffffff", ...P.skin, "#222", "#e0241c", "#1f3fd1"];
@@ -252,8 +253,9 @@ class AimShootout{
   _draw(){
     const ctx = this.ctx, W=this.W, H=this.H, t=this.t||0;
     const goalBottom = this._goalBottom();
+    ctx.setTransform(this.k,0,0,this.k,0,0);
     ctx.clearRect(0,0,W,H);
-    ctx.drawImage(this._backdrop(), 0, 0);
+    ctx.drawImage(this._backdrop(), 0, 0, W, H);
 
     // net: faint white back panel and a diamond mesh
     ctx.fillStyle = "rgba(255,255,255,.08)"; ctx.fillRect(5,5,W-10,goalBottom-5);

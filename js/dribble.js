@@ -24,7 +24,7 @@ class DribbleChallenge{
     this.defenderSkill = defenderSkill;
     // both figures wear their real club's colours; the caller resolves any clash
     this.kits = kits || { mine:{shirt:"#00b386", shorts:"#ffd23f"}, theirs:{shirt:"#d21f3c", shorts:"#ffffff"} };
-    this.W = canvas.width; this.H = canvas.height;
+    Object.assign(this, hiDpi(canvas));   // W, H, and k device pixels per unit
     this.locked = false;
     this.phase = "idle"; // idle -> animating -> done
     this.time = 0;
@@ -64,9 +64,7 @@ class DribbleChallenge{
   }
 
   _pt(ev){
-    const rect = this.canvas.getBoundingClientRect();
-    const scaleX = this.canvas.width/rect.width;
-    return { x:(ev.clientX-rect.left)*scaleX };
+    return canvasPoint(this.canvas)(ev);
   }
 
   _resolve(userLaneId){
@@ -145,8 +143,9 @@ class DribbleChallenge{
   _backdrop(){
     if(this._bg) return this._bg;
     const W=this.W, H=this.H, P = SoccerKit.PAL;
-    const c = document.createElement("canvas"); c.width=W; c.height=H;
+    const k = this.k, c = document.createElement("canvas"); c.width=W*k; c.height=H*k;
     const g = c.getContext("2d");
+    g.scale(k, k);
     const stripes = 6;
     for(let i=0;i<stripes;i++){
       g.fillStyle = i%2 ? P.grassA : P.grassB;
@@ -162,8 +161,9 @@ class DribbleChallenge{
 
   _draw(){
     const ctx = this.ctx, W=this.W, H=this.H;
+    ctx.setTransform(this.k,0,0,this.k,0,0);
     ctx.clearRect(0,0,W,H);
-    ctx.drawImage(this._backdrop(), 0, 0);
+    ctx.drawImage(this._backdrop(), 0, 0, W, H);
     // lane guides
     ctx.strokeStyle = "rgba(255,255,255,.35)";
     ctx.lineWidth = 1.5; ctx.setLineDash([6,6]);
@@ -192,6 +192,6 @@ class DribbleChallenge{
     // (x, y) is the body centre the animation moves; the figure stands on its feet below it
     SoccerKit.drawFigure(this.ctx, x, y + 16, h, kit,
       hero ? this.heroLook : { skin:"#c0864f", hair:"#1e1611", style:"short" },
-      { pose:"run", seed: hero ? 0 : 1.6, marker: hero ? heroRingColor(kit.shirt) : false }, this.time);
+      { pose:"run", yaw: hero ? Math.PI : 0, elev:.4, num: hero ? 10 : 4, seed: hero ? 0 : 1.6, marker: hero ? heroRingColor(kit.shirt) : false }, this.time);
   }
 }

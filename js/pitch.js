@@ -314,7 +314,25 @@
       const target = onBall && p.role !== 'gk' ? cam.proj(34, 0) : sit.ball ? cam.proj(sit.ball.x, sit.ball.y) : pt;
       const dx = target.x-pt.x, dy = target.y-pt.y;
       const view = p.pose === 'celebrate' ? 'front' : Math.abs(dx)>Math.abs(dy)*1.6 ? 'side' : dy < -2 ? 'back' : 'front';
-      options = { ...p, view, facing: p.facing || (dx < -1 ? 'left' : 'right') };
+      options = { ...p, view, facing: p.facing || (dx < -1 ? 'left' : 'right'), elev: 0.5 };
+      // The 3D players turn freely: where they are running, else the target of a kick
+      // (p.lookAt), else the ball. A player who is being moved runs rather than slides.
+      const dt = p._t != null ? t - p._t : 0;
+      let speed = p._speed || 0;
+      if (dt > 0.001) {
+        const vx = p.x - p._x, vy = p.y - p._y;
+        speed += (Math.min(9, Math.hypot(vx, vy) / dt) - speed) * Math.min(1, dt * 12);
+        if (speed > 0.7 && Math.hypot(vx, vy) > 1e-4) { const q = cam.proj(p.x + vx, p.y + vy); p._way = Math.atan2(q.x - pt.x, q.y - pt.y); }
+      }
+      if (dt < 0 || dt > 0.001 || p._t == null) { p._t = t; p._x = p.x; p._y = p.y; p._speed = speed; }
+      const at = p.lookAt ? cam.proj(p.lookAt.x, p.lookAt.y) : target;
+      const still = p.pose === 'kick' || p.pose === 'keeper' || p.lean;
+      const want = p.pose === 'celebrate' ? 0 : speed > 0.7 && !still && p._way != null ? p._way : Math.atan2(at.x - pt.x, at.y - pt.y);
+      if (p._yaw == null) p._yaw = want;
+      const turn = Math.atan2(Math.sin(want - p._yaw), Math.cos(want - p._yaw));
+      p._yaw += turn * Math.min(1, Math.max(0, dt) * 11);
+      options.yaw = p._yaw;
+      if (speed > 1.6 && !p.lean && (p.pose === 'idle' || p.pose === 'jog' || !p.pose)) options.pose = speed > 3.2 ? 'run' : 'jog';
     }
     drawFigure(ctx, pt.x, pt.y, H, kit, look, options, t);
   }
@@ -322,7 +340,8 @@
   // Screen-space figure, feet at (sx, sy), H px tall. Also used by the close-up minigames.
   // o: { pose, facing, lean (-1..1 sideways dive), seed, marker, call }
   function drawFigure(ctx, sx, sy, H, kit, look, o, t) {
-    if (global.ComicPlayers) return global.ComicPlayers.drawFigure(ctx, sx, sy, H, kit, look, o, t);
+    const art = global.LowPolyPlayers || global.ComicPlayers;   // 3D once loaded, comic until then
+    if (art) return art.drawFigure(ctx, sx, sy, H, kit, look, o, t);
     kit = normKit(kit);
     look = look || { skin: PAL.skin[1], hair: PAL.hair[3] };
     const acc = look.acc || {};
@@ -559,7 +578,8 @@
 
   // Head and shoulders in a box `size` px wide, resting on y = bottom. Used for the dashboard avatar.
   function drawBust(ctx, cx, bottom, size, kit, look, t) {
-    if (global.ComicPlayers) return global.ComicPlayers.drawBust(ctx, cx, bottom, size, kit, look, t);
+    const art = global.LowPolyPlayers || global.ComicPlayers;
+    if (art) return art.drawBust(ctx, cx, bottom, size, kit, look, t);
     kit = normKit(kit);
     const acc = look.acc || {};
     const r = size * 0.27;
@@ -771,7 +791,8 @@
         const kit = p.role === 'gk' ? (team.gkKit || KITS.keeper) : team.kit;
         // every other player gets a stable random look; yours arrives as p.look
         const rs = PAL.skin[(r() * PAL.skin.length) | 0], rh = PAL.hair[(r() * PAL.hair.length) | 0], rt = NPC_STYLES[(r() * NPC_STYLES.length) | 0];
-        const look = p.look || { skin: p.skin || rs, hair: p.hair || rh, style: p.style || rt };
+        const look = p.look || { skin: p.skin || rs, hair: p.hair || rh, style: p.style || rt, beard: (p.style || rt) === 'bald' };
+        if (p.num == null) p.num = p.role === 'gk' ? 1 : p === sit.hero ? 10 : [2, 3, 4, 5, 6, 7, 8, 9, 11][sit.players.indexOf(p) % 9];
         items.push({ y: cam.proj(p.x, p.y).y, draw: () => drawPlayer(ctx, cam, p, kit, t, look, sit) });
       }
       if (sit.ball) items.push({ y: cam.proj(sit.ball.x, sit.ball.y).y + 0.1, draw: () => drawBall(ctx, cam, sit.ball, t) });

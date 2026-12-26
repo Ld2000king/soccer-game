@@ -40,11 +40,20 @@ class SwipeInput{
   stop(){ for(const k in this.h) this.el.removeEventListener(k, this.h[k]); }
 }
 
+// Draw a minigame canvas at the screen's real resolution while its code keeps working in
+// the logical size written in index.html. Returns that size and the scale to draw at.
+function hiDpi(canvas){
+  if(!canvas._w){ canvas._w = canvas.width; canvas._h = canvas.height; }
+  const k = Math.min(window.devicePixelRatio||1, 3);
+  canvas.width = Math.round(canvas._w*k); canvas.height = Math.round(canvas._h*k);
+  return { W:canvas._w, H:canvas._h, k };
+}
+
 // pointer position in a canvas's own pixels, whatever size CSS shows it at
 function canvasPoint(canvas){
   return (ev)=>{
     const r = canvas.getBoundingClientRect();
-    return { x:(ev.clientX-r.left)*canvas.width/r.width, y:(ev.clientY-r.top)*canvas.height/r.height };
+    return { x:(ev.clientX-r.left)*(canvas._w||canvas.width)/r.width, y:(ev.clientY-r.top)*(canvas._h||canvas.height)/r.height };
   };
 }
 
