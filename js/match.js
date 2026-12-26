@@ -366,7 +366,9 @@ const MatchController = {
         this._goalScored(heroSide, p.position==="GK");
         p.reputation += 1;
       } else {
-        this._logEvent(detail && detail.result==="cut"
+        this._logEvent(detail && detail.result==="tackled"
+          ? `${ctx.minute}' — ${p.name} התמהמה עם הכדור ואיבד אותו בתיקול.`
+          : detail && detail.result==="cut"
           ? `${ctx.minute}' — המסירה של ${p.name} נחטפה בדרך.`
           : `${ctx.minute}' — המסירה של ${p.name} לא הגיעה ליעדה.`);
       }

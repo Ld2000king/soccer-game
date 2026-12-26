@@ -476,7 +476,10 @@ const SituationView = {
       }
     } else if(type==="pass"){
       const m = (detail && detail.mate) || sit.mate;   // whoever you swiped to
-      await this.kick(hero, (detail && detail.to) || m);
+      const tackled = detail && detail.result==="tackled";
+      for(const pl of sit.players) pl.guard = false;
+      for(const c of (detail && detail.coast) || []) this.tween(c.foe, { x:c.x, y:c.y }, 700);
+      if(!tackled) await this.kick(hero, (detail && detail.to) || m);
       if(success){
         // a cross is met in the air: he leaps and heads it as it arrives
         if(sit.keeper) this.wait(340).then(()=> this.act(m, "header", 760, { x:34, y:0 }));
@@ -492,6 +495,16 @@ const SituationView = {
           m.pose = "idle";
           this.caption("מסירה מושלמת!");
         }
+      } else if(tackled){
+        // you waited too long: he slides in, the ball runs loose and you go over him
+        const d = detail.cutter, dx = b.x - d.x, dy = b.y - d.y, L = Math.hypot(dx, dy) || 1;
+        this.focus = { x: b.x - dx/L*2, y: b.y - dy/L*2 };
+        await this.slide(d, { x: b.x, y: b.y }, 1000);
+        for(const mk of sit.markers) if(mk.type==="control") mk.type = "danger";
+        this.act(hero, "trip", 1000, { x: hero.x - dx/L*30, y: hero.y - dy/L*30 });
+        this.tween(hero, { x: hero.x - dy/L*1.3, y: hero.y + dx/L*1.3 }, 700);   // off to the side of him
+        await this.tween(b, { x: Math.min(66, Math.max(2, b.x + dx/L*2.4)), y: Math.max(1, b.y + dy/L*2.4 + 1), z: 0 }, 760);
+        this.caption("לקחו לך את הכדור!");
       } else if(detail && detail.result==="miss"){
         await this.tween(b, { ...detail.to, z: 0 }, 760, { arc: 1.4 });
         this.caption("המסירה לא מדויקת!");

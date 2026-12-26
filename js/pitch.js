@@ -404,7 +404,7 @@
       if (dt < 0 || dt > 0.001 || p._t == null) { p._t = t; p._x = p.x; p._y = p.y; p._speed = speed; }
       const at = p.lookAt || (onBall && p.role !== 'gk' ? { x: 34, y: 0 } : sit.ball || { x: p.x, y: p.y + 1 });
       const still = p.pose === 'kick' || p.pose === 'slide' || p.pose === 'keeper' || p.lean;
-      const want = p.pose === 'celebrate' ? 0 : speed > 0.7 && !still && p._way != null ? p._way : heading(p, at);
+      const want = p.pose === 'celebrate' ? 0 : speed > 0.7 && !still && !p.guard && p._way != null ? p._way : heading(p, at);
       if (p._yaw == null) p._yaw = want;
       const turn = Math.atan2(Math.sin(want - p._yaw), Math.cos(want - p._yaw));
       p._yaw += turn * Math.min(1, Math.max(0, dt) * (p.pose === 'slide' ? 24 : 11));

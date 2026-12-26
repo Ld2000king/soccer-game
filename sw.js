@@ -1,4 +1,4 @@
-const CACHE_NAME = "star-striker-v25-ink";
+const CACHE_NAME = "star-striker-v26-ink";
 const ASSETS = [
   "./",
   "./index.html",
