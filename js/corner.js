@@ -171,7 +171,7 @@ class CornerPick{
 
     const b = this._px(this.ball.x, this.ball.y);
     if(this.phase==="idle"){
-      if(this.vec) drawSwipeArrow(ctx, b, { x:b.x+this.vec.dx, y:b.y+this.vec.dy }, aimed ? "#ffe13a" : "#cfd3d6");
+      if(this.vec) drawSwipeArrow(ctx, b, { x:b.x+this.vec.dx, y:b.y+this.vec.dy }, aimed ? "#e0b13c" : "#cfd3d6");
       else { const m = sit.cornerTargets.M; drawSwipeGhost(ctx, b, this._px(m.x, m.y), t); }
     }
   }

@@ -9,10 +9,10 @@ const HW = 34, L = 105, TAU = Math.PI*2;
 const rand = seed=>()=>{ seed = (seed+0x6d2b79f5)|0; let t = Math.imul(seed^(seed>>>15), 1|seed); t = (t+Math.imul(t^(t>>>7), 61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; };
 
 export const STADIUMS = {
-  local:   { name:"המגרש השכונתי", sky:["#58aef0", "#d8f0ff"], haze:"#cfe8f5", sun:"#fff0d2", sunAt:[-30, 52, 46], power:3.2 },
-  classic: { name:"האצטדיון הקלאסי", sky:["#4ea4ec", "#dff2ff"], haze:"#d5eaf6", sun:"#ffedcc", sunAt:[-34, 58, 44], power:3.2 },
-  sea:     { name:"אצטדיון החוף", sky:["#4a86d8", "#ffd3a0"], haze:"#ffd9b0", sun:"#ffd8a6", sunAt:[-58, 34, 30], power:3.7 },
-  bowl:    { name:"הארנה הגדולה", sky:["#3f9bea", "#e4f5ff"], haze:"#d9ecf8", sun:"#fff1d8", sunAt:[-26, 62, 40], power:3.2 },
+  local:   { name:"המגרש השכונתי", sky:["#5f93bd", "#b9cdd8"], haze:"#b3c6cf", sun:"#fff0d2", sunAt:[-30, 52, 46], power:3.2 },
+  classic: { name:"האצטדיון הקלאסי", sky:["#5a8db8", "#bccfd9"], haze:"#b5c7d0", sun:"#ffedcc", sunAt:[-34, 58, 44], power:3.2 },
+  sea:     { name:"אצטדיון החוף", sky:["#4f76a6", "#d8b48e"], haze:"#d3b596", sun:"#ffd8a6", sunAt:[-58, 34, 30], power:3.7 },
+  bowl:    { name:"הארנה הגדולה", sky:["#5286b4", "#bfd0da"], haze:"#b8c8d1", sun:"#fff1d8", sunAt:[-26, 62, 40], power:3.2 },
   night:   { name:"הארנה בלילה", sky:["#0a1238", "#2c4a8c"], haze:"#22386e", sun:"#eaf2ff", sunAt:[-24, 60, 48], power:3.5, night:true },
 };
 
@@ -93,7 +93,7 @@ class Crowd{
     const pick = a=> a[(r()*a.length)|0]; let u = 0;
     list.forEach((f, i)=>{
       const k = f.away ? this.kits.away : this.kits.home, s = .92+r()*.2, tone = .82+r()*.26;
-      const shirt = r() < .62 ? (r() < .8 ? k.shirt : k.trim) : pick(["#ffffff", "#e8e8ea", "#30343c", "#4d6b8f", "#c9c2b4", "#7b3b3b"]);
+      const shirt = r() < .62 ? (r() < .8 ? k.shirt : k.trim) : pick(["#d9d9d6", "#c4c5c8", "#30343c", "#4d6b8f", "#b5ae9f", "#7b3b3b"]);
       o.position.set(f.x, f.y+(up[i] ? .1 : 0), f.z); o.rotation.set(0, f.yaw, 0); o.scale.setScalar(s); o.updateMatrix();
       const sk = pick(skin); bodies.setMatrixAt(i, o.matrix); bodies.setColorAt(i, c.set(shirt).multiplyScalar(tone)); heads.setMatrixAt(i, o.matrix); heads.setColorAt(i, c.set(sk)); hairs.setMatrixAt(i, o.matrix); hairs.setColorAt(i, c.set(r() < .16 ? k.shirt : pick(hc)));
       if(up[i]){ raised.setMatrixAt(u, o.matrix); raised.setColorAt(u++, c.set(sk)); }
@@ -104,7 +104,7 @@ class Crowd{
 
 // ---------- pitch ----------
 function pitch(group, r, mat, light){
-  const B = new Build(11), A = "#5cc653", D = "#4db64b", edge = "#3f9322";
+  const B = new Build(11), A = "#6a9a48", D = "#5e8c40", edge = "#3f9322";
   const cell = 1.75, x0 = -HW-7, nx = Math.ceil((HW*2+14)/cell), z0 = -5.25*2, nz = Math.ceil((L+21)/cell);
   const P = []; for(let j=0;j<=nz;j++) for(let i=0;i<=nx;i++) P.push([x0+i*cell+(i%nx ? (r()-.5)*.9 : 0), 0, z0+j*cell+(j%3 ? (r()-.5)*.8 : 0)]);
   for(let j=0;j<nz;j++) for(let i=0;i<nx;i++){
@@ -113,7 +113,7 @@ function pitch(group, r, mat, light){
   }
   group.add(B.mesh(mat, { cast:false }));
   // worn grass in the goal mouths and on the spots
-  const worn = new Build(12); for(const [x, z, w, d] of [[0, 1.6, 4.6, 1.5], [0, 11, .9, .7], [0, L-1.6, 4.6, 1.5], [0, L-11, .9, .7]]) for(let i=0;i<9;i++){ const a = i/9*TAU, b = (i+1)/9*TAU, k = .8+r()*.35; worn.tri([x, .006, z], [x+Math.cos(b)*w*k, .006, z+Math.sin(b)*d*k], [x+Math.cos(a)*w*k, .006, z+Math.sin(a)*d*k], "#68cb5d", 0); }
+  const worn = new Build(12); for(const [x, z, w, d] of [[0, 1.6, 4.6, 1.5], [0, 11, .9, .7], [0, L-1.6, 4.6, 1.5], [0, L-11, .9, .7]]) for(let i=0;i<9;i++){ const a = i/9*TAU, b = (i+1)/9*TAU, k = .8+r()*.35; worn.tri([x, .006, z], [x+Math.cos(b)*w*k, .006, z+Math.sin(b)*d*k], [x+Math.cos(a)*w*k, .006, z+Math.sin(a)*d*k], "#76994f", 0); }
   group.add(worn.mesh(std({ transparent:true, opacity:.55, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1 }), { cast:false }));
   // chalk
   const C = new Build(13), w = .075, h = .014, white = "#fbfdf6";
@@ -131,7 +131,7 @@ function pitch(group, r, mat, light){
   const blade = new THREE.BufferGeometry(), bp = []; for(const [a, tilt, h] of [[0, .07, .15], [2.1, .09, .12], [4.2, .05, .17]]){ const s = Math.sin(a), q = Math.cos(a); const l = [-q*.018, 0, s*.018], r2 = [q*.018, 0, -s*.018], t = [s*tilt, h, q*tilt]; bp.push(...l, ...r2, ...t, ...r2, ...l, ...t); }   // both sides, so neither goes dark
   blade.setAttribute("position", new THREE.Float32BufferAttribute(bp, 3)); blade.setAttribute("normal", new THREE.Float32BufferAttribute(bp.map((_, i)=> i%3===1 ? 1 : 0), 3));
   const n = light ? 1500 : 5000, T = new THREE.InstancedMesh(blade, new THREE.MeshLambertMaterial(), n), o = new THREE.Object3D(), c = new THREE.Color();
-  for(let i=0;i<n;i++){ const x = (r()-.5)*(HW*2+12), z = -9+r()*(light ? 50 : 62); o.position.set(x, 0, z); o.rotation.set((r()-.5)*.7, r()*TAU, (r()-.5)*.7); o.scale.set(1+r(), .5+r()*.75, 1+r()); o.updateMatrix(); T.setMatrixAt(i, o.matrix); T.setColorAt(i, c.set(r() < .7 ? "#39993f" : "#8fe07a")); }
+  for(let i=0;i<n;i++){ const x = (r()-.5)*(HW*2+12), z = -9+r()*(light ? 50 : 62); o.position.set(x, 0, z); o.rotation.set((r()-.5)*.7, r()*TAU, (r()-.5)*.7); o.scale.set(1+r(), .5+r()*.75, 1+r()); o.updateMatrix(); T.setMatrixAt(i, o.matrix); T.setColorAt(i, c.set(r() < .7 ? "#4a7433" : "#8caa60")); }
   T.receiveShadow = true; group.add(T);
 }
 
@@ -164,7 +164,7 @@ function boardMaterial(text, bg, glow){
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const m = new THREE.MeshStandardMaterial({ map, roughness:.5, emissive:"#ffffff", emissiveMap:map, emissiveIntensity:glow }); boardTex.set(key, m); return m;
 }
-function boards(group, B, { gap = 4.2, colors = ["#ff5a3c", "#2f62f0", "#2b2566"], glow = .15 }){
+function boards(group, B, { gap = 4.2, colors = ["#c4482f", "#2b4c86", "#1f2740"], glow = .15 }){
   const T = ["STAR STRIKER", "MATCHDAY", "GOAL!"], len = 8.5;
   const run = (n, at, ry)=>{ for(let i=0;i<n;i++){ const [x, z] = at((i-(n-1)/2)*len); if(B.keep && !B.keep(x, z)) continue; const m = new THREE.Mesh(new THREE.PlaneGeometry(len-.12, 1.05), boardMaterial(T[i%3], colors[i%colors.length], glow)); m.position.set(x, .6, z); m.rotation.y = ry; m.receiveShadow = true; group.add(m);
       B.geo(new THREE.BoxGeometry(len, 1.25, .16), INK, { at:[x-Math.sin(ry)*.1, .59, z-Math.cos(ry)*.1], rot:[0, ry, 0], vary:.02 }); } };
@@ -178,7 +178,7 @@ function tree(B, x, z, s, kind, r, dim = c=>c){
     return; }
   B.bar([x, 0, z], [x, 2.2*s, z], .2*s, "#7a5637"); const blob = (dx, y, dz, k)=> B.geo(new THREE.IcosahedronGeometry(k*s, 1), g, { at:[x+dx*s, y*s, z+dz*s], rot:[r()*3, r()*3, 0], vary:.12 }); blob(0, 3.3, 0, 1.5); blob(.9, 2.8, .4, 1.0); blob(-.8, 2.9, -.3, 1.05);
 }
-function pylon(B, G, x, z, h, face, col = "#dfe4f7"){
+function pylon(B, G, x, z, h, face, col = "#d3d7de"){
   const w = 1.3, c = [[-w, -w], [w, -w], [w, w], [-w, w]], at = (q, y)=>{ const k = 1-.55*y/h; return [x+q[0]*k, y, z+q[1]*k]; };
   for(const q of c) B.bar(at(q, 0), at(q, h), .12, col, 4);
   for(let y=0;y<h-1;y+=h/9) for(let i=0;i<4;i++) B.bar(at(c[i], y), at(c[(i+1)%4], y+h/9), .06, col, 3);
@@ -188,7 +188,7 @@ function pylon(B, G, x, z, h, face, col = "#dfe4f7"){
 }
 function clouds(group, r, night){
   const B = new Build(31); for(let i=0;i<11;i++){ const a = -2.7+r()*2.3, d = 330+r()*90, x = Math.cos(a)*d, z = Math.sin(a)*d, y = 100+r()*95; for(let k=0;k<5;k++) B.geo(new THREE.IcosahedronGeometry(9+r()*11, 1), "#ffffff", { at:[x+(k-2)*15, y+r()*7, z+r()*12], scale:1, vary:.03 }); }
-  const m = B.mesh(std({ fog:false, transparent:true, opacity:night ? .1 : .9, emissive:"#ffffff", emissiveIntensity:night ? 0 : .32 }), { cast:false, receive:false }); m.scale.y = .72; group.add(m);
+  const m = B.mesh(std({ fog:false, transparent:true, opacity:night ? .1 : .9, emissive:"#ffffff", emissiveIntensity:night ? 0 : .08 }), { cast:false, receive:false }); m.scale.y = .72; group.add(m);
 }
 
 // a tier of seats: steps the fans stand on, a wall in front
@@ -196,8 +196,8 @@ function tier(B, crowd, path, { d, h, rows, deep = .86, rise = .52, seat, wall =
   sweep(B, path, [[d-.25, h-wall], [d-.25, h+.45], [d-.05, h+.45], [d-.05, h]], wallCol, { vary:.03 });
   for(const y of [h-wall, h+.33]) sweep(B, path, [[d-.3, y], [d-.3, y+.14]], INK, { vary:0 });      // drawn lines along the wall
   // cool, quiet seats with a hint of the club, so the shirts in front of them stand out
-  seat = "#"+new THREE.Color("#8d93c9").lerp(new THREE.Color(seat), .22).getHexString();
-  for(let i=0;i<rows;i++){ const a = d+i*deep, y = h+i*rise; sweep(B, path, [[a-.05, y], [a+deep-.05, y], [a+deep-.05, y+rise]], k=> k ? seat : "#a9afe0", { vary:.05 }); if(crowd) crowd.seat(path, a+deep*.55, y, fill, away); }
+  seat = "#"+new THREE.Color("#777b8c").lerp(new THREE.Color(seat), .22).getHexString();
+  for(let i=0;i<rows;i++){ const a = d+i*deep, y = h+i*rise; sweep(B, path, [[a-.05, y], [a+deep-.05, y], [a+deep-.05, y+rise]], k=> k ? seat : "#8f93a1", { vary:.05 }); if(crowd) crowd.seat(path, a+deep*.55, y, fill, away); }
   return { d:d+rows*deep, h:h+rows*rise };
 }
 const support = (B, path, d, h, d1, h1, col, step = 1)=>{ for(let i=0;i<path.length;i+=step){ const n = path[i]; B.bar(pt(n, d1, 0), pt(n, d1, h1), .28, col, 5); B.bar(pt(n, d1, h1), pt(n, d, h), .16, col, 4); } };
@@ -265,7 +265,7 @@ const GROUNDS = {
   bowl(S){
     const { B, G, group, crowd, kits, night, dim } = S, club = kits.home.shirt, away = (x, z)=> x > 14 && z < 6;
     const p = ring(HW+8, -8, L+8, 13), a = tier(B, crowd, p, { d:0, h:1.6, rows:14, rise:.46, seat:club, wallCol:"#f2f4f7", away });
-    sweep(B, p, [[a.d, a.h], [a.d, a.h+2.2]], "#2a303a"); const lw = new Build(51); sweep(lw, p, [[a.d-.9, a.h+2.1], [a.d-.9, a.h+3.1]], (k, i)=> i%4 < 2 ? club : "#ffffff", { vary:0 }); group.add(lw.mesh(new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.DoubleSide, toneMapped:true }), { cast:false, receive:false }));
+    sweep(B, p, [[a.d, a.h], [a.d, a.h+2.2]], "#2a303a"); const lw = new Build(51); sweep(lw, p, [[a.d-.9, a.h+2.1], [a.d-.9, a.h+3.1]], (k, i)=> i%4 < 2 ? club : "#ffffff", { vary:0 }); group.add(lw.mesh(new THREE.MeshBasicMaterial({ color:"#cfcfca", vertexColors:true, side:THREE.DoubleSide, toneMapped:true }), { cast:false, receive:false }));
     const b = tier(B, crowd, p, { d:a.d-.8, h:a.h+3.5, rows:17, rise:.62, seat:kits.home.trim, wall:.45, wallCol:"#f2f4f7", away });
     sweep(B, p, [[b.d, b.h], [b.d+.4, b.h+7.3]], "#3b434f"); 
     // roof: outer edge high and pleated, falling to a glass lip
@@ -291,7 +291,7 @@ function screen(group, B, kits, x, y, z, ry, w){
     g.fillStyle = "#0d1530"; g.fillRect(0, 0, 640, 256); g.fillStyle = kits.home.shirt; g.fillRect(0, 0, 190, 256); g.fillStyle = kits.away.shirt; g.fillRect(450, 0, 190, 256);
     g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.direction = "ltr"; g.font = "700 130px Oswald, Rubik, sans-serif"; g.strokeStyle = "rgba(0,0,0,.45)"; g.lineWidth = 14;
     for(const [v, X] of [[home, 95], [away, 545]]){ g.strokeText(v, X, 134); g.fillText(v, X, 134); }
-    g.font = "700 96px Oswald, Rubik, sans-serif"; g.fillText(minute+"'", 320, 104); g.font = "700 34px Oswald, sans-serif"; g.fillStyle = "#ffe13a"; g.fillText("STAR STRIKER", 320, 196);
+    g.font = "700 96px Oswald, Rubik, sans-serif"; g.fillText(minute+"'", 320, 104); g.font = "700 34px Oswald, sans-serif"; g.fillStyle = "#e0b13c"; g.fillText("STAR STRIKER", 320, 196);
   };
   write(0, 0, 1);
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w*.4), new THREE.MeshBasicMaterial({ map })); m.position.set(x, y, z); m.rotation.y = ry; group.add(m);
@@ -307,8 +307,8 @@ export function buildArena(id, kits, gl, light = false){
   if(light) B.keep = G.keep = (x, z)=> z < 1 || (x < 36 ? z < 80 : z < 34);
   const night = new THREE.Color("#0a1230"), dim = c=> look.night ? "#"+new THREE.Color(c).lerp(night, .8).getHexString() : c;
   pitch(group, r, mat, light);
-  const g = new Build(9), base = id==="sea" ? "#e6cf9f" : id==="local" ? "#6fbf55" : "#9aa3ab";
-  g.quad([-420, -.06, id==="sea" ? -27 : -420], [420, -.06, id==="sea" ? -27 : -420], [420, -.06, 420], [-420, -.06, 420], id==="sea" ? "#d9c08d" : id==="local" ? "#7ec95f" : dim("#3da04a"), .02);
+  const g = new Build(9), base = id==="sea" ? "#e6cf9f" : id==="local" ? "#75985a" : "#9aa3ab";
+  g.quad([-420, -.06, id==="sea" ? -27 : -420], [420, -.06, id==="sea" ? -27 : -420], [420, -.06, 420], [-420, -.06, 420], id==="sea" ? "#d9c08d" : id==="local" ? "#80a062" : dim("#4f7a37"), .02);
   g.quad([-62, -.03, -34], [62, -.03, -34], [62, -.03, L+34], [-62, -.03, L+34], dim(base), .02); group.add(g.mesh(mat, { cast:false }));
   const out = GROUNDS[id==="night" ? "bowl" : id]({ B, G, group, crowd, kits, r, night:look.night, dim });
   boards(group, B, { glow: look.night ? .7 : .18 });

@@ -3,7 +3,7 @@
 // a goal (and confetti when it is yours). It only watches the situation being played (js/situation.js) and draws
 // on top of it: nothing here moves a player, changes a result or takes any extra time.
 (function(){
-  const INK = "#16123a", TAU = Math.PI*2, still = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const INK = "#141624", TAU = Math.PI*2, still = matchMedia("(prefers-reduced-motion:reduce)").matches;
   let sit = null, last = 0, bits = [], trail = [], seen = new WeakMap(), ripple = 0, tally = 0, goalAt = -9, kickAt = -9;
   const rnd = (a, b)=> a+Math.random()*(b-a);
 
@@ -17,7 +17,7 @@
   function puff(ctx, x, y, r, k){
     const n = 4, q = i=> [x+Math.cos(i*1.9)*r*.7*(1+k*.5), y-Math.abs(Math.sin(i*2.3))*r*.6-k*r*.6, r*(.62-.12*(i%2))*(1-k*k)];
     ctx.fillStyle = INK; for(let i=0;i<n;i++){ const [a, b, s] = q(i); ctx.beginPath(); ctx.arc(a, b, s+1.8, 0, TAU); ctx.fill(); }
-    for(let i=0;i<n;i++){ const [a, b, s] = q(i); ctx.fillStyle = "#cfd6f5"; ctx.beginPath(); ctx.arc(a, b, s, 0, TAU); ctx.fill(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(a-s*.12, b-s*.2, s*.8, 0, TAU); ctx.fill(); }
+    for(let i=0;i<n;i++){ const [a, b, s] = q(i); ctx.fillStyle = "#b9bdc9"; ctx.beginPath(); ctx.arc(a, b, s, 0, TAU); ctx.fill(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(a-s*.12, b-s*.2, s*.8, 0, TAU); ctx.fill(); }
   }
 
   function draw(ctx, W, H, s, t, cam){
@@ -40,7 +40,7 @@
     const tail = trail[0], quick = tail && b && Math.hypot(b.x-tail.x, b.y-tail.y)/Math.max(.05, t-tail.t) > 11;
     if(quick && trail.length > 2){
       const pts = trail.map(q=> cam.proj(q.x, q.y, .3+q.z)), w = B.s*.27, dx = B.x-pts[0].x, dy = B.y-pts[0].y, l = Math.hypot(dx, dy) || 1, nx = -dy/l, ny = dx/l;
-      if(l > w*2) for(const [k, col] of [[1.35, INK], [1, "#fff"], [.45, "#ffc233"]]){
+      if(l > w*2) for(const [k, col] of [[1.35, INK], [1, "#fff"], [.45, "#d9a441"]]){
         ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); pts.forEach((q, i)=>{ const v = w*k*i/pts.length; ctx.lineTo(q.x+nx*v, q.y+ny*v); }); ctx.lineTo(B.x-dx/l*w, B.y-dy/l*w);
         for(let i=pts.length-1;i>0;i--){ const v = w*k*i/pts.length; ctx.lineTo(pts[i].x-nx*v, pts[i].y-ny*v); } ctx.fill();
       }
@@ -50,7 +50,7 @@
     const top = s.netRipple ? s.netRipple.top || 0 : 0;
     if(top > .3 && ripple <= .3 && b){
       goalAt = t; bits.push({ kind:"burst", x:b.x, y:b.y, z:.3+(b.z||0), t0:t, life:.3, s:2.4, a:rnd(0, 6) });
-      const mine = s[s.me] || s.home, ours = mine.score > tally, col = [mine.kit.shirt, mine.kit.shorts, "#ffc233", "#fff"];
+      const mine = s[s.me] || s.home, ours = mine.score > tally, col = [mine.kit.shirt, mine.kit.shorts, "#d9a441", "#fff"];
       if(ours) for(let i=0;i<46;i++) bits.push({ kind:"paper", px:rnd(0, W), py:rnd(-H*.35, -10), vx:rnd(-30, 30), vy:rnd(190, 380), t0:t, life:2.6, s:rnd(5, 10), a:rnd(0, 6), w:rnd(-9, 9), col:col[i%4] });
     }
     ripple = top; tally = (s[s.me] || s.home).score;
@@ -60,7 +60,7 @@
       const k = (t-q.t0)/q.life;
       if(q.kind==="paper"){ q.px += q.vx*dt; q.py += q.vy*dt; q.a += q.w*dt; ctx.save(); ctx.translate(q.px, q.py); ctx.rotate(q.a); ctx.scale(1, Math.abs(Math.cos(q.a*1.7))*.8+.2); ctx.fillStyle = INK; ctx.fillRect(-q.s/2-1.5, -q.s/2-1.5, q.s+3, q.s+3); ctx.fillStyle = q.col; ctx.fillRect(-q.s/2, -q.s/2, q.s, q.s); ctx.restore(); continue; }
       const P = cam.proj(q.x, q.y, q.z || 0);
-      if(q.kind==="puff") puff(ctx, P.x, P.y, P.s*q.s, k); else { const r = P.s*q.s*(k < .3 ? .6+k*1.5 : 1.05); burst(ctx, P.x, P.y, r, q.a, "#ffc233"); if(k < .6) burst(ctx, P.x, P.y, r*.5, q.a+.3, "#fff"); }
+      if(q.kind==="puff") puff(ctx, P.x, P.y, P.s*q.s, k); else { const r = P.s*q.s*(k < .3 ? .6+k*1.5 : 1.05); burst(ctx, P.x, P.y, r, q.a, "#d9a441"); if(k < .6) burst(ctx, P.x, P.y, r*.5, q.a+.3, "#fff"); }
     }
     const g = t-goalAt;
     if(g >= 0 && g < .5 && B){

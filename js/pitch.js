@@ -20,12 +20,12 @@
   const PITCH = { W: 68, L: 105 };
 
   const PAL = {
-    grassA: '#5cc653',
-    grassB: '#4db64b',
-    grassEdge: '#3da04a',
+    grassA: '#5b853e',
+    grassB: '#507837',
+    grassEdge: '#4f7a37',
     line: 'rgba(255,255,255,0.94)',
     shadow: 'rgba(0,25,0,0.34)',
-    standStep: ['#a3a9da', '#8d93c9'],
+    standStep: ['#8a8e9d', '#777b8c'],
     skin: ['#f2caa4', '#e3a97f', '#c0864f', '#8a5530', '#4f2f1c'],
     hair: ['#f4d56e', '#d08a2e', '#6a4424', '#1e1611', '#b8452c', '#2a2a2a'],
     outline: 'rgba(0,0,0,0.45)',
@@ -156,7 +156,7 @@
     const farT = Math.min(...[[0, 0], [PITCH.W, 0], [0, PITCH.L], [PITCH.W, PITCH.L]].map((c) => cam.turn(c[0], c[1]).ry)) - 9;
     const ground = cam.projT(0, farT, 0).y;
     const sky = ctx.createLinearGradient(0, Math.min(0, ground - H * 0.5), 0, Math.max(60, ground));
-    sky.addColorStop(0, '#5fb4ee'); sky.addColorStop(1, '#d9f0ff');
+    sky.addColorStop(0, '#5f93bd'); sky.addColorStop(1, '#b9cdd8');
     ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = PAL.grassEdge;
     ctx.fillRect(0, Math.max(0, ground), W, H);
@@ -270,7 +270,7 @@
     const gap = 4.2, seg = 9, h = 1.15;
     if (!faces(cam, q, gap)) return;
     const texts = sit.boards || ['SOCCER', 'NEW SEASON', 'SOCCER', 'MATCHDAY'];
-    const cols = ['#ff5a3c', '#2f62f0', '#ff5a3c', '#2b2566'], at = sideAt(cam, q);
+    const cols = ['#c4482f', '#2b4c86', '#c4482f', '#1f2740'], at = sideAt(cam, q);
     for (let a = -5, k = 0; a < q.len + 5; a += seg, k++) {
       const p = [at(a, gap, 0), at(a + seg, gap, 0), at(a + seg, gap, h), at(a, gap, h)];
       if (!visible(cam, p)) continue;
@@ -495,7 +495,7 @@
     // "you" / focus marker: small down-arrow above head
     if (p.marker) {
       const my = sy - H * 1.35 + Math.sin(t * 5) * 3;
-      ctx.fillStyle = p.marker === true ? '#ffe13a' : p.marker;
+      ctx.fillStyle = p.marker === true ? '#e0b13c' : p.marker;
       ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(sx - 7, my - 8); ctx.lineTo(sx + 7, my - 8); ctx.lineTo(sx, my); ctx.closePath(); ctx.fill(); ctx.stroke();
     }
@@ -750,7 +750,7 @@
 
   // ---------- HUD ----------
   // skewed stickers: flat colour with a two-tone cut, a thick ink border and a hard shadow
-  const FONT = 'Rubik, "Arial Black", sans-serif', INK = '#16123a';
+  const FONT = 'Rubik, "Arial Black", sans-serif', INK = '#141624';
   const isRTL = (txt) => /[֐-׿]/.test(txt);
   function slantText(ctx, txt, x, y, size, fill, align) {
     ctx.save();
@@ -776,9 +776,9 @@
     ctx.transform(1, 0, -skew / h, 1, (y + h / 2) * skew / h, 0);
     ctx.fillStyle = INK; ctx.beginPath(); ctx.roundRect(x - 3, y - 3, w + 6, h + 10, r + 3); ctx.fill();
     const hk = normKit(sit.home.kit), ak = normKit(sit.away.kit);
-    plate(x, y, side - 1.5, h, hk.shirt, shade(hk.shirt, -0.16));
-    plate(x + side + mid + 1.5, y, side - 1.5, h, ak.shirt, shade(ak.shirt, -0.16));
-    plate(x + side + 1.5, y, mid - 3, h, '#2b2566', '#1e1850');
+    plate(x, y, side - 1.5, h, shade(hk.shirt, -0.12), shade(hk.shirt, -0.26));
+    plate(x + side + mid + 1.5, y, side - 1.5, h, shade(ak.shirt, -0.12), shade(ak.shirt, -0.26));
+    plate(x + side + 1.5, y, mid - 3, h, '#1f2740', '#171d31');
     const fs = h * 0.44, cy = y + h / 2 + 1, name = (txt, cx) => {
       ctx.font = `900 ${fs}px ${FONT}`; const m = ctx.measureText(txt).width; slantText(ctx, txt, cx, cy, Math.min(fs, fs * (side - h * 1.15) / m), '#fff');
     };
@@ -787,7 +787,7 @@
     slantText(ctx, String(sit.away.score), x + side + mid + h * 0.45, cy, h * 0.68, '#fff');
     name(sit.away.abbr, x + side + mid + (side + h * 0.75) / 2);
     ctx.font = `900 ${h * 0.5}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.direction = 'ltr';
-    ctx.fillStyle = '#ffc233'; ctx.fillText(`${sit.minute}'`, x + side + mid / 2, cy);
+    ctx.fillStyle = '#d9a441'; ctx.fillText(`${sit.minute}'`, x + side + mid / 2, cy);
     ctx.restore();
   }
 
@@ -803,8 +803,8 @@
     const bw = W * 1.3;
     ctx.fillStyle = INK; ctx.fillRect(-bw / 2, -bh / 2 - 9, bw, bh + 22);
     ctx.fillStyle = '#fff'; ctx.fillRect(-bw / 2, -bh / 2 - 5, bw, bh + 10);
-    ctx.fillStyle = '#2f62f0'; ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
-    ctx.fillStyle = '#2450d0'; ctx.beginPath(); ctx.moveTo(-bw / 2, bh * 0.32); ctx.lineTo(bw / 2, bh * 0.05); ctx.lineTo(bw / 2, bh / 2); ctx.lineTo(-bw / 2, bh / 2); ctx.fill();
+    ctx.fillStyle = '#2b4c86'; ctx.fillRect(-bw / 2, -bh / 2, bw, bh);
+    ctx.fillStyle = '#234072'; ctx.beginPath(); ctx.moveTo(-bw / 2, bh * 0.32); ctx.lineTo(bw / 2, bh * 0.05); ctx.lineTo(bw / 2, bh / 2); ctx.lineTo(-bw / 2, bh / 2); ctx.fill();
     const lines = String(text).split('\n');
     const fs = Math.min(bh * (lines.length > 1 ? 0.36 : 0.5), (W * 1.45) / Math.max(...lines.map((l) => l.length)));
     lines.forEach((l, i) => {
@@ -844,7 +844,7 @@
       for (const p of sit.players) if (p.marker || p.call) {
         const q = cam.proj(p.x, p.y, 2.95), m = Math.max(5, q.s * 0.28), y = q.y + Math.sin(t * 5) * 2;
         if (p.marker) {
-          ctx.fillStyle = p.marker === true ? '#ffc233' : p.marker; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.lineJoin = 'round';
+          ctx.fillStyle = p.marker === true ? '#d9a441' : p.marker; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.lineJoin = 'round';
           ctx.beginPath(); ctx.moveTo(q.x - m, y - m * 1.35); ctx.lineTo(q.x + m, y - m * 1.35); ctx.lineTo(q.x, y); ctx.closePath(); ctx.stroke(); ctx.fill();
         }
         if (p.call) drawCallBubble(ctx, q.x + q.s * 0.6, q.y - q.s * 0.3, Math.max(14, q.s), t);
@@ -855,7 +855,7 @@
     const sw = (sit.markers || []).find((m) => m.type === 'swipe');
     if (sw && sit.ball) {
       const o = cam.proj(sit.ball.x, sit.ball.y);
-      global.drawSwipeArrow(ctx, o, { x: o.x + sw.dx, y: o.y + sw.dy }, sw.ok ? '#ffc233' : '#cfd3d6');
+      global.drawSwipeArrow(ctx, o, { x: o.x + sw.dx, y: o.y + sw.dy }, sw.ok ? '#d9a441' : '#cfd3d6');
     }
     return cam;
   }

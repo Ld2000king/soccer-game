@@ -4,7 +4,7 @@
 // It only changes how things are painted: geometry, cameras and rules stay where they are.
 import * as THREE from "./vendor/three.module.min.js";
 
-export const INK = "#16123a";
+export const INK = "#141624";
 const v3 = c=>{ const q = new THREE.Color(c); return `vec3(${[q.r, q.g, q.b].map(n=> n.toFixed(4)).join()})`; };
 
 // ---------- cel shading for every MeshStandard / MeshLambert material ----------
@@ -22,7 +22,8 @@ C.opaque_fragment = `
 		#endif
 	#endif
 	float w = fwidth( nl )*.75+.004, lit = min( smoothstep( .08-w, .08+w, nl ), smoothstep( .42, .58, sh ) );
-	vec3 base = diffuseColor.rgb;
+	// natural colour: a little less saturated and less bright than the painted value
+	vec3 base = mix( vec3( dot( diffuseColor.rgb, vec3( .2126, .7152, .0722 ) ) ), diffuseColor.rgb, .84 )*.74;
 	#ifdef STANDARD
 		vec3 eye = isOrthographic ? vec3( 0., 0., 1. ) : normalize( vViewPosition );
 		#if NUM_DIR_LIGHTS > 0
@@ -30,7 +31,7 @@ C.opaque_fragment = `
 			base = mix( base, vec3( 1. ), hot*.6 );      // a hard glint on boots, lenses and metal
 		#endif
 	#endif
-	outgoingLight = mix( base*${v3("#a79fdc")}, base, lit )+totalEmissiveRadiance;
+	outgoingLight = mix( base*${v3("#8588a6")}, base, lit )+totalEmissiveRadiance;
 }
 #endif
 `+plain;

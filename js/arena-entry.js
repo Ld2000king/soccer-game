@@ -46,7 +46,7 @@ export function buildLocker({ kit, look, name, ink }){
   const wearer = window.LowPolyPlayers.makePlayer(kit, look, { num:10 }), cut = new THREE.Plane(new THREE.Vector3(0, -1, 0), .75);
   wearer.pose({ size:1.9, pose:"idle", yaw:.5, x:-.62, y:.52, z:.34 }); const trim = m=>{ m = m.clone(); m.clippingPlanes = [cut]; if(m.uniforms){ m.uniforms.uPx = line.px; m.uniforms.uRes = line.res; } else m.side = THREE.DoubleSide; return m; };
   wearer.group.traverse(o=>{ if(o.material) o.material = Array.isArray(o.material) ? o.material.map(trim) : trim(o.material); }); scene.add(wearer.group);
-  box(scene, 2.2, .46, .06, 0, 3.5, .34, "#2f62f0");
+  box(scene, 2.2, .46, .06, 0, 3.5, .34, "#2b4c86");
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, .44), new THREE.MeshBasicMaterial({ map:lettering(2.2, .44, 290, [{ text:"STAR STRIKER", font:"900 $px Rubik, Arial", size:.29, y:.325, color:"#ffffff" }]), transparent:true })); sign.position.set(0, 3.5, .375); scene.add(sign);
   return { scene, hang };
 }

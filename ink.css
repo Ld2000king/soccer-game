@@ -3,10 +3,10 @@
    ink borders and hard shadows, on a flat blue ground. Layout and behaviour stay in style.css.
    Colour has a job: orange = the main action, gold = money and what is selected, green = yours / good. */
 :root{
-  --ink:#16123a; --navy:#2b2566; --paper:#fff; --paper-2:#dfe3fb; --sky:#3f6df2; --sky-2:#2f59da;
-  --main:#ff5a3c; --main-2:#d93a2a; --sun:#ffc233; --good:#19d39a; --bad:#ff2f55; --rust:#b8321a; --leaf:#08704f;
+  --ink:#141624; --navy:#1f2740; --paper:#e9e6dd; --paper-2:#d2cfc5; --sky:#2b3f63; --sky-2:#263858;
+  --main:#c4482f; --main-2:#a33821; --sun:#d9a441; --good:#43997a; --bad:#b83a4a; --rust:#a1341c; --leaf:#08704f;
   --bg-dark:var(--sky-2); --panel:var(--paper); --panel-2:var(--paper-2); --accent:var(--sun); --accent-2:var(--good); --danger:var(--bad);
-  --text:var(--ink); --text-dim:#55508a; --radius:10px;
+  --text:var(--ink); --text-dim:#565a6c; --radius:10px;
   --plate:linear-gradient(172deg,var(--paper) 0 62%,var(--paper-2) 62.5%);
 }
 body{color:var(--ink); background:var(--sky-2); -webkit-tap-highlight-color:transparent;}
@@ -30,9 +30,9 @@ button:focus-visible,.club-card:focus-visible{outline:3px solid var(--sun) !impo
 .btn-secondary:hover,.lifestyle-buy-btn:not(:disabled):hover{background:var(--plate);}
 .btn:active:not(:disabled),.on-pitch .btn-primary:active,.skill-buy:active:not(:disabled),.shop-btn:active:not(:disabled),.lifestyle-buy-btn:active:not(:disabled){transform:translateY(4px); box-shadow:0 0 0 var(--ink);}
 .btn:disabled,.skill-buy:disabled,.shop-btn:disabled,.lifestyle-buy-btn:disabled{opacity:1; filter:saturate(.25) brightness(.86); color:#4a4668;}
-.skill-buy{background:linear-gradient(172deg,var(--sun) 0 62%,#eda41d 62.5%); box-shadow:0 3px 0 var(--ink); padding:9px 12px;}
+.skill-buy{background:linear-gradient(172deg,var(--sun) 0 62%,#bf8b2c 62.5%); box-shadow:0 3px 0 var(--ink); padding:9px 12px;}
 .shop-btn,.lifestyle-buy-btn{box-shadow:0 3px 0 var(--ink);}
-.shop-btn.use{background:linear-gradient(172deg,var(--good) 0 62%,#10b683 62.5%); border-color:var(--ink); color:var(--ink);}
+.shop-btn.use{background:linear-gradient(172deg,var(--good) 0 62%,#358266 62.5%); border-color:var(--ink); color:var(--ink);}
 
 /* ---------- plates: every card, row and tile ---------- */
 .panel,.card,.hub-tile,.skill-row,.shop-card,.sponsor-card,.lifestyle-item,.cs-row,.minigame-box,.wage-offer-box,.transfer-current,.club-card:not(.flip-card){
@@ -41,14 +41,14 @@ button:focus-visible,.club-card:focus-visible{outline:3px solid var(--sun) !impo
 .panel h2,.minigame-box h3{font-weight:900;}
 .hub-tile:hover{transform:none; border-color:var(--ink);} .hub-tile:active{transform:translateY(4px); box-shadow:0 1px 0 var(--ink);}
 .hub-tile{background:var(--plate);} .hub-name{font-weight:900; font-size:16px;} .hub-sub{font-size:12px;}
-.shop-card.equipped,.sponsor-card.signed,.lifestyle-item.owned{border-color:var(--ink); background:#c9f7e6;}
+.shop-card.equipped,.sponsor-card.signed,.lifestyle-item.owned{border-color:var(--ink); background:#cbddcf;}
 .club-card.selected{background:var(--sun); border-color:var(--ink); transform:translateY(-3px);}
 .club-card:not(.flip-card):hover{border-color:var(--ink);}
 .crest-svg,.hud-crest .crest-svg{filter:none;}
 
 /* text that used to glow gold or green on black */
 .lifestyle-item-cost,.shop-cost,.sponsor-terms,.cs-value,.wage-offer-value,.end-rating.star-man,.star-rating-value{color:var(--rust);}
-.shop-boosts,.skill-boost,.perk-chip{color:var(--leaf);} .perk-chip{background:#c9f7e6;} .lifestyle-item-badge{color:var(--ink);}
+.shop-boosts,.skill-boost,.perk-chip{color:var(--leaf);} .perk-chip{background:#cbddcf;} .lifestyle-item-badge{color:var(--ink);}
 
 /* ---------- headers ---------- */
 .sub-header,.lifestyle-header,.topbar,.match-header{background:var(--navy); border-bottom:4px solid var(--ink); color:#fff; box-shadow:none; backdrop-filter:none;}
@@ -78,9 +78,9 @@ button:focus-visible,.club-card:focus-visible{outline:3px solid var(--sun) !impo
 /* ---------- bars ---------- */
 .stat-track,.skill-track,.timing-track,.on-pitch .timing-track,.rel-bar,#screen-dashboard .rel-bar{background:var(--navy); border:2px solid var(--ink); border-radius:4px;}
 .stat-track{height:11px;} .skill-track{height:12px;} .rel-bar{height:8px; width:28px;}
-.stat-fill,.skill-fill,.rel-fill,#screen-dashboard .rel-fill{background:linear-gradient(#ffd976 0 45%,var(--sun) 45.5%); border-radius:0;} .stat-fill::after{display:none;}
+.stat-fill,.skill-fill,.rel-fill,#screen-dashboard .rel-fill{background:linear-gradient(#e4bd6c 0 45%,var(--sun) 45.5%); border-radius:0;} .stat-fill::after{display:none;}
 .timing-track,.on-pitch .timing-track{height:32px; border-width:3px; border-radius:7px;}
-.timing-zone,.on-pitch .timing-zone{background:linear-gradient(#5de8bd 0 45%,var(--good) 45.5%); border-inline:3px solid var(--ink);}
+.timing-zone,.on-pitch .timing-zone{background:linear-gradient(#63b197 0 45%,var(--good) 45.5%); border-inline:3px solid var(--ink);}
 .timing-marker,.on-pitch .timing-marker{background:var(--sun); border:2px solid var(--ink); width:10px; box-shadow:none;}
 
 /* ---------- dashboard ---------- */
@@ -89,7 +89,7 @@ button:focus-visible,.club-card:focus-visible{outline:3px solid var(--sun) !impo
 #screen-dashboard .card{border-color:var(--ink); box-shadow:0 4px 0 var(--ink); background:var(--paper);}
 .card h3{color:var(--ink); font-weight:900; font-size:14px; letter-spacing:0;} .workrate-label{color:var(--ink);}
 .next-fixture,.stat-val{color:var(--ink);} .stat-label{font-weight:700;}
-.topbar{padding-block:9px;} .hud-club{color:#cfd3f7;}
+.topbar{padding-block:9px;} .hud-club{color:#c3c8d6;}
 .avatar{border:3px solid var(--ink); background:var(--sun); border-radius:9px; overflow:hidden;} .avatar::before{display:none;} .avatar-canvas{border-radius:0;}
 .energy-pill{border-color:var(--ink);} .energy-pill span,.energy-pill svg,.hud-pill svg{color:var(--leaf);} .hud-pill svg{stroke-width:2.6;}
 .icon-action svg,.play-action::after{animation:none;} .play-action::after{display:none;} .icon-action{font-size:15px;} .icon-action svg{stroke-width:2.6;}
@@ -103,16 +103,16 @@ button:focus-visible,.club-card:focus-visible{outline:3px solid var(--sun) !impo
 .dash-nav-label{font-size:11px; font-weight:900;}
 
 /* ---------- match ---------- */
-#screen-match{background:#4db64b repeating-linear-gradient(180deg,#5cc653 0 74px,#4db64b 74.5px 148px);}
+#screen-match{background:#5e8c40 repeating-linear-gradient(180deg,#6a9a48 0 74px,#5e8c40 74.5px 148px);}
 #match-score{background:var(--sun);} .match-clock{color:var(--ink);} .score-box{font-weight:900;}
 .log-entry{background:var(--paper); color:var(--ink); border:3px solid var(--ink); border-radius:8px; box-shadow:0 3px 0 var(--ink); font-weight:600;}
 .log-entry.key{background:var(--sun); border-color:var(--ink); animation:logIn .3s cubic-bezier(.2,1.5,.4,1) both;}
 .log-entry.goal{background:var(--good); border-color:var(--ink); font-weight:900; font-size:17px;}
 .goal-toast,.entry-goal{
   font-family:Rubik,Arial,sans-serif; font-weight:900; font-style:normal; color:#fff; letter-spacing:0;
-  background:linear-gradient(177deg,#2f62f0 0 60%,#2450d0 60.5%); border-block:5px solid #fff; box-shadow:0 0 0 5px var(--ink); text-shadow:0 6px 0 var(--ink); -webkit-text-stroke:11px var(--ink); paint-order:stroke fill;
+  background:linear-gradient(177deg,#2b4c86 0 60%,#234072 60.5%); border-block:5px solid #fff; box-shadow:0 0 0 5px var(--ink); text-shadow:0 6px 0 var(--ink); -webkit-text-stroke:11px var(--ink); paint-order:stroke fill;
 }
-.minigame-overlay{backdrop-filter:none; background:#231b4dd9;}
+.minigame-overlay{backdrop-filter:none; background:#10131fd9;}
 .minigame-overlay.on-pitch{background:none;}
 .on-pitch .minigame-box{background:var(--paper); border:4px solid var(--ink); border-radius:14px; box-shadow:0 6px 0 var(--ink);}
 .on-pitch #minigame-title{font-family:Rubik,Arial,sans-serif; font-style:normal; font-size:18px; color:#fff; text-shadow:0 4px 0 var(--ink); -webkit-text-stroke:7px var(--ink); paint-order:stroke fill; margin-top:-30px; position:relative;}
@@ -131,7 +131,7 @@ button:focus-visible,.club-card:focus-visible{outline:3px solid var(--sun) !impo
 .transfer-reveal-text,.offer-abroad,.transfer-move-arrow{text-shadow:none; color:var(--rust);}
 .transfer-current-label,.transfer-move-label{color:var(--text-dim);} .transfer-current-name{color:var(--ink);} .transfer-current{background:var(--paper-2);}
 .flip-card-back,.flip-card-front{border:3px solid var(--ink) !important; border-radius:10px; box-shadow:0 4px 0 var(--ink) !important;}
-.flip-card-back{background:linear-gradient(172deg,#2f62f0 0 60%,#2450d0 60.5%);} .flip-card-front{background:var(--paper); color:var(--ink);} .flip-card-mark{color:var(--sun); text-shadow:0 4px 0 var(--ink);}
+.flip-card-back{background:linear-gradient(172deg,#2b4c86 0 60%,#234072 60.5%);} .flip-card-front{background:var(--paper); color:var(--ink);} .flip-card-mark{color:var(--sun); text-shadow:0 4px 0 var(--ink);}
 
 /* ---------- entry ---------- */
 .entry-title,[data-kind="tunnel"] .entry-title{font-family:Rubik,Arial,sans-serif; font-weight:900; font-size:min(56px,12.4vw); letter-spacing:-.02em; transform:rotate(-3deg); -webkit-text-stroke:12px var(--ink); paint-order:stroke fill; text-shadow:0 7px 0 var(--ink);}

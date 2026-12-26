@@ -225,17 +225,17 @@ class AimShootout{
     const g = c.getContext("2d"), r = SoccerKit.rng(11), P = SoccerKit.PAL;
     g.scale(k, k);
     const crowdH = goalBottom*0.62, boardY = crowdH, boardH = goalBottom*0.13;
-    g.fillStyle = "#8d93c9"; g.fillRect(0,0,W,crowdH);
+    g.fillStyle = "#777b8c"; g.fillRect(0,0,W,crowdH);
     const cols = [this.keeperKit.shirt, "#ffffff", "#ffffff", ...P.skin, "#222", "#e0241c", "#1f3fd1"];
     for(let y=2; y<crowdH-4; y+=7){
-      g.fillStyle = (y/7|0)%2 ? "#a3a9da" : "#8d93c9"; g.fillRect(0,y+4,W,3);
+      g.fillStyle = (y/7|0)%2 ? "#8a8e9d" : "#777b8c"; g.fillRect(0,y+4,W,3);
       for(let x=(y/7|0)%2*3; x<W; x+=6){
         if(r()<0.12) continue;
         g.fillStyle = cols[(r()*cols.length)|0]; g.fillRect(x, y+2, 5, 4);
         g.fillStyle = P.skin[(r()*P.skin.length)|0]; g.fillRect(x+1, y-1, 3, 3);
       }
     }
-    const boards = ["#ff5a3c","#2f62f0"];
+    const boards = ["#c4482f","#2b4c86"];
     g.font = `900 ${boardH*0.62}px ${SoccerKit.FONT}`; g.textAlign="center"; g.textBaseline="middle"; g.direction="ltr";
     for(let i=0, x=0; x<W; i++, x+=W/3){
       g.fillStyle = boards[i%2]; g.fillRect(x, boardY, W/3, boardH);
@@ -272,7 +272,7 @@ class AimShootout{
     // the swipe itself, or a ghost of one until the first touch
     if(this.phase==="idle"){
       const from = this.mode==="shoot" ? this.ball : this.keeper;
-      if(this.vec) drawSwipeArrow(ctx, from, { x:from.x+this.vec.dx, y:from.y+this.vec.dy }, zone ? "#ffe13a" : "#cfd3d6");
+      if(this.vec) drawSwipeArrow(ctx, from, { x:from.x+this.vec.dx, y:from.y+this.vec.dy }, zone ? "#e0b13c" : "#cfd3d6");
       else if(this.mode==="shoot") drawSwipeGhost(ctx, { x:W/2, y:H-30 }, { x:W/2, y:H*0.3 }, t);
       else drawSwipeGhost(ctx, { x:W/2, y:from.y }, { x:W*(t%3.4<1.7 ? 0.18 : 0.82), y:from.y-14 }, t);
     }

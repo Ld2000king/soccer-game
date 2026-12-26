@@ -81,7 +81,7 @@ function start(){
   function makeMarks(scene){
     const mat = (c, o)=> new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:o, depthWrite:false, toneMapped:false, fog:false, side:THREE.DoubleSide });
     const flat = g=>{ g.rotateX(-Math.PI/2); return g; }, disc = flat(new THREE.CircleGeometry(1, 40)), outer = flat(new THREE.RingGeometry(.9, 1, 48)), inner = flat(new THREE.RingGeometry(.5, .58, 40)), dash = flat(new THREE.PlaneGeometry(.17, .62)), head = flat(new THREE.CircleGeometry(.62, 3, Math.PI/2));
-    const COL = { control:"#7dff6e", target:"#ffe13a", danger:"#ff5046", pass:"#ffffff", run:"#ffe13a" }, mats = {}, pool = [], g = new THREE.Group(); let n = 0; scene.add(g);
+    const COL = { control:"#a9d17f", target:"#e0b13c", danger:"#ff5046", pass:"#eceae2", run:"#e0b13c" }, mats = {}, pool = [], g = new THREE.Group(); let n = 0; scene.add(g);
     const put = (geo, col, op, x, z, s, ry = 0)=>{ const k = col+op; let m = pool[n]; if(!m){ m = pool[n] = new THREE.Mesh(geo, mat(COL[col], op)); m.renderOrder = 2; g.add(m); } n++; m.visible = true; m.geometry = geo; m.material = mats[k] = mats[k] || mat(COL[col], op); m.position.set(x, .035, z); m.rotation.y = ry; m.scale.setScalar(s); };
     return {
       reset(){ n = 0; for(const m of pool) m.visible = false; },
