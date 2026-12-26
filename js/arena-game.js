@@ -72,9 +72,10 @@ function start(){
 
   // the pose's phase, as in LowPolyPlayers.drawFigure
   function phase(o, t){
-    if(o.pose==="kick"){ const k = o.kickProgress != null ? o.kickProgress : o.kickStarted != null ? Math.max(0, (t-o.kickStarted)/.7) : 1; return k > 1 ? ["idle", 0] : ["kick", k]; }
+    const move = SoccerKit.moveAt(o, t); if(move) return move;
     const pose = SPEED[o.pose] ? o.pose : "idle", seed = o.seed != null ? o.seed : (o.num || 0)*1.7;
-    return [pose, (t*SPEED[pose]+seed)%TAU];
+    if(o.gait != null && (pose==="run" || pose==="jog")) return [pose, o.gait%TAU];
+    return [pose, pose==="idle" ? t*SPEED.idle+seed : (t*SPEED[pose]+seed)%TAU];
   }
 
   // ---------- marks on the grass ----------
@@ -145,6 +146,11 @@ function start(){
     const spot = back-f*eye/(H-6-horizon), k = aim.keeper, lean = aim.phase!=="idle" ? (k.x-W/2)/(W/2)*.95 : 0;
     actor(world, "keeper", SoccerKit.normKit(aim.keeperKit), aim.keeperLook, { num:1, role:"gk" }).pose({ x:(k.x-W/2)/g.m, y:Math.max(0, (g.bottom-k.y-46)/g.m), z:.35, pose:"keeper", ph:(t*3+1)%TAU, yaw:0, lean, size:1.13 });
     if(aim.wall) [-1.5, -.5, .5, 1.5].forEach((n, i)=> actor(world, "wall"+i, SoccerKit.normKit(aim.wallKit), { skin:["#e3a97f", "#c0864f", "#f2caa4", "#8a5530"][i], hair:"#1e1611", style:["short", "buzz", "ponytail", "curly"][i] }, { num:[4, 5, 6, 8][i] }).pose({ x:n*.62, z:2, pose:"idle", ph:(t*1.8+i)%TAU, yaw:0, size:.8 }));
+    if(aim.strike){
+      // he comes in from behind the camera on the left, plants beside the ball and goes through it
+      const { k, side } = aim.strike, s = 1-Math.pow(1-Math.min(1, k/.34), 3), z = .8;
+      actor(world, "kicker", SoccerKit.normKit(aim.kicker.kit), aim.kicker.look, { num:aim.kicker.num }).pose({ x:-.3-side*.1-(1-s)*1.3, z:spot+.42+(1-s)*1.5, pose:"kick", ph:Math.min(1, k), yaw:Math.PI-side*.35, size:z });
+    }
     const fl = aim.flight, e = fl ? fl.e : 0, to = fl ? m(fl.to) : { x:0, y:0 }, zTo = !fl ? 0 : fl.blocked ? 2.5 : fl.saved ? .8 : -.35;      // in the net, or stopped in front of the keeper
     world.ball.visible = true; world.ball.scale.setScalar(.62); rollBall(to.x*e, .17+(Math.max(.17, to.y)-.17)*e+Math.sin(Math.PI*e)*.25, spot+(zTo-spot)*e);
     world.net.scale.z = 1; paint(ctx, W, H, dpr, t, 1.15); world.ball.scale.setScalar(1); return true;

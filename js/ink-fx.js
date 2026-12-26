@@ -29,8 +29,8 @@
     for(const p of s.players){
       const was = seen.get(p) || { x:p.x, y:p.y, d:0, k:p.kickStarted }, d = Math.hypot(p.x-was.x, p.y-was.y);
       was.d += d < 2 ? d : 0; was.x = p.x; was.y = p.y;
-      if(was.d > 1.5){ was.d = 0; bits.push({ kind:"puff", x:p.x, y:p.y, t0:t, life:.38, s:rnd(.28, .42) }); }
-      if(p.kickStarted!==was.k){ was.k = p.kickStarted; kickAt = t+.32; }
+      if(was.d > (p.pose==="slide" ? .45 : 1.5)){ was.d = 0; bits.push({ kind:"puff", x:p.x, y:p.y, t0:t, life:.38, s:rnd(.28, .42) }); }
+      if(p.kickStarted!==was.k){ was.k = p.kickStarted; kickAt = t+SoccerKit.KICK.time*SoccerKit.KICK.hit; }
       seen.set(p, was);
     }
     if(b && kickAt > 0 && t >= kickAt){ bits.push({ kind:"burst", x:b.x, y:b.y, z:.3+(b.z||0), t0:t, life:.16, s:1.15, a:rnd(0, 6) }, { kind:"puff", x:b.x, y:b.y, t0:t, life:.45, s:.6 }); kickAt = -9; }

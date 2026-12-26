@@ -232,7 +232,8 @@ const MatchController = {
 
       // the free kick's wall is the defending side's: theirs when you shoot, yours when you keep
       const wall = ev.type==="freekick", wallKit = mode==="shoot" ? kits.theirs : kits.mine;
-      const aim = new AimShootout($("#aim-canvas"), $("#aim-hint"), mode, {attackerSkill, keeperSkill, keeperKit, keeperLook: mode==="save" ? Career.playerLook() : null, wall, wallKit});
+      const kicker = mode==="shoot" ? { kit:kits.mine, look:Career.playerLook(), num:10 } : { kit:kits.theirs, look:{ skin:"#c0864f", hair:"#1e1611", style:"short" }, num:9 };
+      const aim = new AimShootout($("#aim-canvas"), $("#aim-hint"), mode, {attackerSkill, keeperSkill, keeperKit, keeperLook: mode==="save" ? Career.playerLook() : null, wall, wallKit, kicker});
       aim.start((score, detail)=>{
         aim.stop();
         this._finishKeyMoment(ev.type, score, detail);

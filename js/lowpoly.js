@@ -5,7 +5,7 @@
 // without WebGL, js/pitch.js keeps drawing the comic players.
 import * as THREE from "./vendor/three.module.min.js";
 import { ink, inkMaterial, smooth } from "./ink.js";
-import { JOINTS, SOLE, makeSkeleton, applyPose } from "./lowpoly-pose.js";
+import { JOINTS, makeSkeleton, applyPose, ground } from "./lowpoly-pose.js";
 
 const TALL = 1.87;            // metres from the grass to the top of the head
 const HALF = 1.6;             // half the height of the frame a player is rendered in
@@ -149,7 +149,7 @@ async function start(){
     J.lids.scale.setScalar(blink ? 1 : .0001);
     // stand on whichever boot is lowest, then roll about the hips for a dive
     root.position.set(0, 0, 0); root.quaternion.setFromAxisAngle(Y, yaw); root.updateMatrixWorld(true);
-    const up = SOLE-Math.min(J.footL.getWorldPosition(pv).y, J.footR.getWorldPosition(pv).y)+jump;
+    const up = ground(J, pv)+jump;
     if(lean){
       const mid = .88+Math.abs(lean)*.19, roll = -lean*1.35;
       root.quaternion.premultiply(qa.setFromAxisAngle(Z, roll));
@@ -182,12 +182,9 @@ async function start(){
     kit = SoccerKit.normKit(kit); look = look || {}; o = o || {}; t = Number.isFinite(t) ? t : 0;
     const seed = o.seed != null ? o.seed : (o.x||0)*3.1+(o.y||0)*1.7, elev = o.elev != null ? o.elev : .14;
     let pose = o.pose || "idle", ph;
-    if(pose==="kick"){
-      ph = o.kickProgress != null ? o.kickProgress : o.kickStarted != null ? Math.max(0, (t-o.kickStarted)/.7) : (t%1.4)/1.4;
-      if(ph > 1) pose = "idle";
-    }
-    if(!FRAMES[pose] && pose!=="kick") pose = "idle";
-    if(pose!=="kick") ph = (((t*SPEED[pose]+seed)%TAU)+TAU)%TAU;
+    const move = SoccerKit.moveAt(o, t);
+    if(move) [pose, ph] = move; else if(!FRAMES[pose]) pose = "idle";
+    if(!move) ph = (((t*SPEED[pose]+seed)%TAU)+TAU)%TAU;
     let lean = o.lean || 0;
     let yaw = o.yaw != null ? o.yaw : o.view==="back" ? Math.PI : o.view==="side" ? (o.facing==="left" ? -1.4 : 1.4) : (o.facing==="left" ? -.35 : .35)*(pose==="keeper" ? 0 : 1);
     if(Math.abs(lean) > .04) yaw *= Math.max(0, 1-Math.abs(lean)*1.5);      // a diving keeper opens to the camera
@@ -201,7 +198,7 @@ async function start(){
     if(px > LIVE){
       put(render(skin, Math.min(px, 2048), { pose, ph, yaw, lean, elev, blink: t%3.7 > 3.58 }));
     } else {
-      const q = pose==="kick" ? Math.round(ph*18)/18 : step(ph, FRAMES[pose])%TAU, w = step(yaw, 24), l = Math.round(lean*12)/12, e = Math.round(elev*20)/20;
+      const q = move ? Math.round(ph*24)/24 : step(ph, FRAMES[pose])%TAU, w = step(yaw, 24), l = Math.round(lean*12)/12, e = Math.round(elev*20)/20;
       const id = [skin.key, px, pose, q.toFixed(3), ((w%TAU+TAU)%TAU).toFixed(2), l.toFixed(2), e].join("~"), who = skin.key+"~"+px+"~"+seed.toFixed(1);
       let s = sprites.get(id);
       if(!s){
@@ -243,12 +240,16 @@ async function start(){
     body.bind(new THREE.Skeleton(list, list.map(()=> new THREE.Matrix4())), new THREE.Matrix4()); body.frustumCulled = false; body.castShadow = body.receiveShadow = true;
     const line = new THREE.SkinnedMesh(skin.geo, lineArt); line.bind(body.skeleton, new THREE.Matrix4()); line.frustumCulled = false;
     group.add(j.root, body, line);
-    const q = new THREE.Quaternion(), v = new THREE.Vector3();
+    const q = new THREE.Quaternion(), v = new THREE.Vector3(), joints = list.filter(b=> b!==j.root && b!==j.lids), shown = joints.map(()=> new THREE.Quaternion()), from = joints.map(()=> new THREE.Quaternion());
+    let was = null, since = 0, seen = 0;
     const pose = ({ x = 0, y = 0, z = 0, pose = "idle", ph = 0, yaw = 0, lean = 0, size = 1 })=>{
       group.position.set(0, 0, 0); group.scale.setScalar(1);
       const jump = applyPose(j, pose, ph, lean); j.lids.scale.setScalar(.0001);
+      // one pose melts into the next instead of snapping to it
+      const now = performance.now(); if(pose!==was || now-seen > 400){ if(was && now-seen < 400){ since = now; joints.forEach((b, i)=> from[i].copy(shown[i])); } else since = -1e4; was = pose; } seen = now;
+      const k = Math.min(1, (now-since)/150), e = k*k*(3-2*k); joints.forEach((b, i)=>{ if(e < 1) b.quaternion.slerpQuaternions(from[i], b.quaternion.clone(), e); shown[i].copy(b.quaternion); });
       j.root.position.set(0, 0, 0); j.root.quaternion.setFromAxisAngle(Y, yaw); group.updateMatrixWorld(true);
-      const up = SOLE-Math.min(j.footL.getWorldPosition(v).y, j.footR.getWorldPosition(v).y)+jump;
+      const up = ground(j, v)+jump;
       if(lean){ const roll = -lean*1.35, arm = .88-up; j.root.quaternion.premultiply(q.setFromAxisAngle(Z, roll)); j.root.position.set(Math.sin(roll)*arm, .88+Math.abs(lean)*.19-Math.cos(roll)*arm, 0); }
       else j.root.position.y = up;
       group.position.set(x, y, z); group.scale.setScalar(size); group.updateMatrixWorld(true);

@@ -365,6 +365,20 @@
   // ---------- players ----------
   // Chunky, big-head, flat-shaded figure seen from above/front. Feet at (sx, sy).
   // What a player is doing this frame: his entry plus the pose and direction his movement implies.
+  // where a right-footed player stands so that his boot meets the ball on its way to `to`
+  function stance(ball, to) {
+    const dx = to.x - ball.x, dy = to.y - ball.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+    return { x: ball.x - ux * 0.62 + uy * 0.28, y: ball.y - uy * 0.62 - ux * 0.28 };
+  }
+  // One-off moves run 0..1: a kick on its own clock (KICK.time seconds, boot on the ball at
+  // KICK.hit), a slide or a stumble as far as p.act says. null for the poses that loop.
+  const KICK = { time: 1, hit: 0.46 };
+  function moveAt(p, t) {
+    if (p.pose === 'slide' || p.pose === 'trip' || p.pose === 'header') return [p.pose, Math.min(1, p.act || 0)];
+    if (p.pose !== 'kick') return null;
+    const k = p.kickProgress != null ? p.kickProgress : p.kickStarted != null ? Math.max(0, (t - p.kickStarted) / KICK.time) : (t % 1.6) / 1.2;
+    return k > 1 ? ['idle', 0] : ['kick', k];
+  }
   function motion(cam, p, t, sit) {
     const pt = cam.proj(p.x, p.y, 0);
     let options = p;
@@ -385,14 +399,16 @@
         speed += (Math.min(9, Math.hypot(vx, vy) / dt) - speed) * Math.min(1, dt * 12);
         if (speed > 0.7 && Math.hypot(vx, vy) > 1e-4) { p._way = heading(p, { x: p.x + vx, y: p.y + vy }); }
       }
+      // strides as long as the ground he covers, so the feet do not skate
+      if (dt > 0 && dt < 1) p._gait = (p._gait != null ? p._gait : (p.num || 0) * 1.7) + dt * Math.max(options.pose === 'run' ? 8 : 5.5, Math.min(15, speed * 1.7));
       if (dt < 0 || dt > 0.001 || p._t == null) { p._t = t; p._x = p.x; p._y = p.y; p._speed = speed; }
       const at = p.lookAt || (onBall && p.role !== 'gk' ? { x: 34, y: 0 } : sit.ball || { x: p.x, y: p.y + 1 });
-      const still = p.pose === 'kick' || p.pose === 'keeper' || p.lean;
+      const still = p.pose === 'kick' || p.pose === 'slide' || p.pose === 'keeper' || p.lean;
       const want = p.pose === 'celebrate' ? 0 : speed > 0.7 && !still && p._way != null ? p._way : heading(p, at);
       if (p._yaw == null) p._yaw = want;
       const turn = Math.atan2(Math.sin(want - p._yaw), Math.cos(want - p._yaw));
-      p._yaw += turn * Math.min(1, Math.max(0, dt) * 11);
-      options.yaw = p._yaw;
+      p._yaw += turn * Math.min(1, Math.max(0, dt) * (p.pose === 'slide' ? 24 : 11));
+      options.yaw = p._yaw; options.gait = p._gait;
       if (speed > 1.6 && !p.lean && (p.pose === 'idle' || p.pose === 'jog' || !p.pose)) options.pose = speed > 3.2 ? 'run' : 'jog';
     }
     return options;
@@ -907,6 +923,6 @@
 
   global.SoccerKit = {
     createRenderer, drawScene, makeCamera, KITS, PAL, PITCH, drawBanner, drawScoreboard, shade,
-    drawFigure, drawBust, drawHead, motion, roster, drawBallIcon, drawCallBubble, makeNoisePattern, normKit, slantText, FONT, rng,
+    drawFigure, drawBust, drawHead, motion, moveAt, stance, KICK, roster, drawBallIcon, drawCallBubble, makeNoisePattern, normKit, slantText, FONT, rng,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

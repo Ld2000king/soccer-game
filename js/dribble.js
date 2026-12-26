@@ -113,6 +113,8 @@ class DribbleChallenge{
     const hero = this.hero, d = this.defender, b = this.view.ball;
     const x = 34 + DRIBBLE_LANES[dribbleLaneIndex(userLaneId)].x, dx = 34 + DRIBBLE_LANES[dribbleLaneIndex(defLaneId)].x;
     this.phase = "animating";
+    // a sliding tackle that arrives boots first at (tx, ty)
+    const slide = (tx, ty)=>{ const ex = tx-d.x, ey = ty-d.y, L = Math.hypot(ex, ey) || 1, k = Math.max(.25, (L-1.05)/L); d.pose = "slide"; d.act = 0; d.lookAt = { x:d.x+ex/L*30, y:d.y+ey/L*30 }; return { x:d.x+ex*k, y:d.y+ey*k }; };
     this.view.markers.length = 1;
     hero.pose = "run"; b.spin = 12;
     const move = (dur, legs)=> new Promise(ok=>{
@@ -128,14 +130,20 @@ class DribbleChallenge{
     (async ()=>{
       if(success){
         // he commits to the other lane while you go by, and stays behind you
-        await move(430, [[hero, { x, y:23 }], [b, { x:x+0.4, y:22 }], [d, { x:dx, y:22.8, lean:Math.sign(dx-x)*0.45 }, quick]]);
-        await move(520, [[hero, { y:15.5 }], [b, { y:14.4 }], [d, { lean:0 }]]);
+        const to = slide(dx, 23);
+        await move(480, [[hero, { x, y:22.6 }], [b, { x:x+0.4, y:21.5 }], [d, to, quick], [d, { act:.5 }]]);
+        await move(600, [[hero, { y:15.2 }], [b, { y:14.1 }], [d, { act:1 }]]);
+        d.pose = "idle";
       } else {
         // he steps across in front of you, the ball stops at his feet and he leaves with it
-        await move(430, [[hero, { x, y:24.4 }], [b, { x, y:23.2 }], [d, { x, y:22.4 }, quick]]);
+        const to = slide(x, 23.4), out = x>34 ? -1.7 : 1.7;
+        await move(430, [[hero, { x, y:24.6 }], [b, { x, y:23.4 }], [d, to, quick], [d, { act:.45 }]]);
         this.view.markers[0].type = "danger";
-        hero.pose = "idle"; d.pose = "run";
-        await move(560, [[d, { x:x+(x>34 ? -1.7 : 1.7), y:26.4 }], [b, { x:x+(x>34 ? -1.7 : 1.7), y:27.4 }], [hero, { y:24 }]]);
+        hero.pose = "trip"; hero.act = 0;
+        await move(480, [[b, { x:x+out*.7, y:24.6 }, quick], [d, { act:1 }], [hero, { act:.5, y:24 }]]);
+        d.pose = "run"; d.lookAt = null;
+        await move(520, [[d, { x:x+out, y:26.4 }], [b, { x:x+out, y:27.4 }], [hero, { act:1 }]]);
+        hero.pose = "idle";
       }
       done();
     })();

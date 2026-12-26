@@ -31,7 +31,7 @@ function zoneCenter(zone, W, H){
 
 class AimShootout{
   // mode: "shoot" (user aims at goal, AI keeper reacts) or "save" (user is keeper choosing dive, AI striker shoots)
-  constructor(canvas, hint, mode, {attackerSkill, keeperSkill, keeperKit, keeperLook, wall, wallKit}){
+  constructor(canvas, hint, mode, {attackerSkill, keeperSkill, keeperKit, keeperLook, wall, wallKit, kicker}){
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.hint = hint;
@@ -47,6 +47,8 @@ class AimShootout{
     this.keeperLook = keeperLook || { skin:"#e3a97f", hair:"#1e1611" };  // yours when you are the keeper
     this.keeperKit = keeperKit || { shirt:"#ffd23f", shorts:"#111111" };
     Object.assign(this, hiDpi(canvas));   // W, H, and k device pixels per unit
+    // whoever takes the shot: { kit, look, num }. He runs in from behind the camera after the swipe
+    this.kicker = kicker || null;
     this.locked = false;
     this.t = 0;
     this.phase = "idle"; // idle -> animating -> done
@@ -190,11 +192,14 @@ class AimShootout{
     const diveTarget = zoneCenter(zoneById(diveZoneId), this.W, this.H);
     const ballStart = { x:this.ball.x, y:this.ball.y };
     const keeperStart = { x:this.keeper.x, y:this.keeper.y };
-    const dur = 480;
-    const t0 = performance.now();
+    // his swing comes first: the ball leaves, and the keeper goes, when the boot gets there
+    const dur = 480, swing = 860, hit = this.kicker ? SoccerKit.KICK.hit*swing : 0;
+    const w0 = performance.now(), t0 = w0+hit;
+    this.strike = this.kicker ? { k:0, side:clamp01(shotTarget.x/this.W)*2-1 } : null;
     this.phase = "animating";
     const step = (now)=>{
-      const p = Math.min(1, (now-t0)/dur);
+      if(this.strike) this.strike.k = Math.max(0, now-w0)/swing;
+      const p = Math.min(1, Math.max(0, now-t0)/dur);
       const e = 1 - Math.pow(1-p, 3);
       this.flight = { e, to:shotTarget, blocked, saved:shotZoneId===diveZoneId };
       this.ball.x = ballStart.x + (shotTarget.x-ballStart.x)*e;
@@ -313,6 +318,10 @@ class AimShootout{
     ctx.fillStyle = "rgba(0,25,0,.35)";
     ctx.beginPath(); ctx.ellipse(this.ball.x + 4, Math.min(H-4, this.ball.y + r + 2 + k*18), r*1.1, r*0.45, 0, 0, Math.PI*2); ctx.fill();
     SoccerKit.drawBallIcon(ctx, this.ball.x, this.ball.y, r, this.phase==="animating" ? t*14 : 0);
+    if(this.strike){
+      const s = 1-Math.pow(1-Math.min(1, this.strike.k/.34), 3);
+      SoccerKit.drawFigure(ctx, W/2-14-60*(1-s), H+4+50*(1-s), 112, this.kicker.kit, this.kicker.look, { pose:"kick", kickProgress:Math.min(1, this.strike.k), view:"back", yaw:Math.PI-this.strike.side*.35, num:this.kicker.num, seed:2 }, t);
+    }
   }
 
   _wallFeet(){ return this.H*0.74; }

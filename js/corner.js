@@ -108,10 +108,15 @@ class CornerPick{
 
     const target = this.sit.cornerTargets[zoneId];
     const start = { x:this.ball.x, y:this.ball.y };
-    const t0 = performance.now(), dur = 700;
+    // the taker swings first; the ball leaves when his boot gets to it
+    const K = SoccerKit.KICK, taker = this.view.hero, to = SoccerKit.stance(start, target), off = { x:taker.x, y:taker.y };
+    const w0 = performance.now(), windup = K.time*K.hit*1000, t0 = w0+windup, dur = 700;
+    taker.pose = "kick"; taker.kickStarted = w0/1000; taker.lookAt = { x:target.x, y:target.y };
     this.phase = "animating";
     const step = (now)=>{
-      const p = Math.min(1, (now - t0)/dur), e = 1 - Math.pow(1-p, 2);
+      const s = Math.min(1, Math.max(0, now - w0)/(windup*.7)), g = 1 - Math.pow(1-s, 3);
+      taker.x = off.x + (to.x - off.x)*g; taker.y = off.y + (to.y - off.y)*g;
+      const p = Math.min(1, Math.max(0, now - t0)/dur), e = 1 - Math.pow(1-p, 2);
       this.ball.x = start.x + (target.x - start.x)*e;
       this.ball.y = start.y + (target.y - start.y)*e;
       this.ball.lift = Math.sin(Math.PI*p) * 4;

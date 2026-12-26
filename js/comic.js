@@ -188,12 +188,16 @@
     kit=global.SoccerKit.normKit(kit);look=look||{};options=options||{};t=Number.isFinite(t)?t:0;
     const skin=look.skin||'#e3a97f',acc=look.acc||{},detail=height>=110,view=options.view||'front',rear=view==='back';
     const seed=options.seed!=null?options.seed:(options.x||0)*3.1+(options.y||0)*1.7;
+    // the flat players have no tackle of their own: they throw themselves sideways
+    if(options.pose==='header')options={...options,pose:'celebrate'};
+    if(options.pose==='slide'||options.pose==='trip'){const k=Math.min(1,options.act||0),down=Math.sin(Math.PI*Math.min(1,k*.9+.05));options={...options,pose:'run',lean:(options.facing==='left'?-1:1)*down*(options.pose==='slide'?.95:.4)};}
     let pose=options.pose||'idle';
+    const kickTime=global.SoccerKit.KICK.time;
     const kickAge=options.kickStarted!=null?t-options.kickStarted:null;
-    if(pose==='kick'&&kickAge!=null&&kickAge>.7)pose='idle';
+    if(pose==='kick'&&kickAge!=null&&kickAge>kickTime)pose='idle';
     const run=pose==='run'?1:pose==='jog'?.55:0,keeper=pose==='keeper',celebrate=pose==='celebrate';
     const ph=t*(pose==='jog'?7:9)+seed,swing=Math.sin(ph),lean=options.lean||0;
-    const kp=options.kickProgress!=null?options.kickProgress:kickAge!=null?Math.max(0,kickAge/.7):(t%1.4)/1.4;
+    const kp=options.kickProgress!=null?options.kickProgress:kickAge!=null?Math.max(0,kickAge/kickTime):(t%1.4)/1.4;
     const ease=k=>{k=Math.max(0,Math.min(1,k));return k*k*(3-2*k);};
     const strike=pose==='kick'?(kp<.30?-.45*ease(kp/.3):kp<.46?-.45+1.45*ease((kp-.3)/.16):1-ease((kp-.46)/.54)):0;
     const bob=run?-Math.abs(Math.cos(ph))*13:celebrate?-Math.max(0,Math.sin(t*6))*22:Math.sin(t*2+seed)*3;
