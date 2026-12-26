@@ -244,7 +244,27 @@ async function start(){
     ctx.drawImage(...render(skin, px, { pose:"idle", ph:t||0, yaw:-.32, lean:0, elev:.06, midY:1.60, half:.45 }), x-size/2, bottom-size, size, size);
   }
 
-  const art = { version:"lowpoly-1", drawFigure, drawBust, stats:()=>({ sprites:sprites.m.size, mb:sprites.sum/1e6, skins:skins.m.size }) };
+  // A player as a real object for a 3D scene (js/arena.js): add .group, then call
+  // pose({ x, z, y, pose, ph, yaw, lean, size }) whenever he moves.
+  function makePlayer(kit, look, o = {}){
+    const skin = skinFor(SoccerKit.normKit(kit), look || {}, o), j = makeSkeleton(THREE), list = JOINTS.map(q=> j[q[0]]), group = new THREE.Group();
+    const body = new THREE.SkinnedMesh(skin.geo, [shirtMaterial(skin.kit, skin.num), matte, gloss, metal]);
+    body.bind(new THREE.Skeleton(list, list.map(()=> new THREE.Matrix4())), new THREE.Matrix4()); body.frustumCulled = false; body.castShadow = body.receiveShadow = true;
+    group.add(j.root, body);
+    const q = new THREE.Quaternion(), v = new THREE.Vector3();
+    const pose = ({ x = 0, y = 0, z = 0, pose = "idle", ph = 0, yaw = 0, lean = 0, size = 1 })=>{
+      group.position.set(0, 0, 0); group.scale.setScalar(1);
+      const jump = applyPose(j, pose, ph, lean); j.lids.scale.setScalar(.0001);
+      j.root.position.set(0, 0, 0); j.root.quaternion.setFromAxisAngle(Y, yaw); group.updateMatrixWorld(true);
+      const up = SOLE-Math.min(j.footL.getWorldPosition(v).y, j.footR.getWorldPosition(v).y)+jump;
+      if(lean){ const roll = -lean*1.35, arm = .88-up; j.root.quaternion.premultiply(q.setFromAxisAngle(Z, roll)); j.root.position.set(Math.sin(roll)*arm, .88+Math.abs(lean)*.19-Math.cos(roll)*arm, 0); }
+      else j.root.position.y = up;
+      group.position.set(x, y, z); group.scale.setScalar(size); group.updateMatrixWorld(true);
+    };
+    return { group, pose };
+  }
+
+  const art = { version:"lowpoly-1", drawFigure, drawBust, makePlayer, stats:()=>({ sprites:sprites.m.size, mb:sprites.sum/1e6, skins:skins.m.size }) };
   const on = ()=>{ window.LowPolyPlayers = art; window.dispatchEvent(new Event("players-ready")); };
   canvas.addEventListener("webglcontextlost", ()=>{ window.LowPolyPlayers = null; });          // the comic players step in
   canvas.addEventListener("webglcontextrestored", ()=> setTimeout(on, 0));

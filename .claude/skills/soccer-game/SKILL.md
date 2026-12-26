@@ -235,6 +235,8 @@ The user's player is customisable: hair style, hair colour, skin tone and boot c
   - Shapes, hairstyles and accessories live in `tools/build-players.mjs`. After changing one, run `node tools/build-players.mjs` and commit the new `players.bin`. A new hairstyle or accessory also needs a version in `js/comic.js`.
   - Joints and poses are in `js/lowpoly-pose.js`; colours and materials are in `skinFor` in `js/lowpoly.js`.
   - Extra `drawFigure` options: `yaw` (0 faces the viewer), `elev` (camera height), `num` (shirt number), `role`. On the pitch, `player.lookAt` turns a player toward a point.
+  - `LowPolyPlayers.makePlayer(kit, look, o)` gives a player as a real 3D object for a three.js scene.
+- **3D stadiums (sketches, not in the game yet).** The user found 3D players on the 2D-drawn pitch ugly and wants the whole world in 3D. `js/arena.js` builds pitch, goals, crowd, light and four grounds (`local`, `classic`, `sea`, `bowl`, plus `night`); `sketches/stadiums.html` shows them. Waiting for the user's choice.
   - The approved sketch is `sketches/lowpoly-3d.html`; the first three candidates are in `sketches/characters-3d.html`.
 - **Moment types and who gets them** (`MatchController.weightsForPosition`):
   - `shoot`, `pass`, `dribble`, `defend`, `save`.

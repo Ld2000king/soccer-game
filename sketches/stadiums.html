@@ -1,0 +1,36 @@
+<!doctype html><html lang="he" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>סקיצות אצטדיונים</title>
+<style>body{margin:0;background:#0d1420;color:#fff;font-family:Rubik,Arial,sans-serif}section{padding:22px;max-width:1240px;margin:auto}h2{margin:0 0 4px;font-size:30px}p{margin:0 0 14px;color:#b9c6d8;font-size:17px}.r{display:flex;gap:14px;flex-wrap:wrap}canvas{border-radius:14px;display:block}.g{width:300px;height:649px}.w{width:min(100%,880px);height:auto;flex:1 1 300px;object-fit:cover}</style>
+<body><script src="../js/data.js"></script><script src="../js/pitch.js"></script><script type="module" src="../js/lowpoly.js"></script>
+<script type="module">
+// Stadium sketches in the real 3D engine. ?s=classic shows one; without it, all of them.
+import { THREE, STADIUMS, buildArena, gameCamera, makeBall } from "../js/arena.js";
+const TEXT = { local:"יציע קטן, גבעת דשא, בניינים עם דודי שמש וברושים", classic:"ארבעה יציעים קרובים, קירות לבנים, גגות ועמודי תאורה", sea:"קשתות אבן, מפרשי צל, דקלים וים מאחורי השער בשקיעה", bowl:"שתי טבעות יציעים רצופות, פס אורות, מסך וגג לבן", night:"אותה ארנה בזרקורים, למשחקים הגדולים" };
+const kits = { home:SoccerKit.normKit({ shirt:"#ffd21a", shorts:"#1c3fb0", trim:"#1c3fb0" }), away:SoccerKit.normKit({ shirt:"#d81f33", shorts:"#1b1d24", trim:"#ffffff" }) };
+if(!window.LowPolyPlayers) await new Promise(r=> addEventListener("players-ready", r, { once:true }));
+await Promise.all([document.fonts.load("700 40px Oswald"), document.fonts.load("900 40px Rubik")]).catch(()=>{});
+const cv = document.createElement("canvas"), gl = new THREE.WebGLRenderer({ canvas:cv, antialias:true, preserveDrawingBuffer:true }); gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap; gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1.04;
+const only = new URLSearchParams(location.search).get("s"), stats = window.stats = {};
+function cast(scene){
+  const S = 1.42, P = LowPolyPlayers.makePlayer, look = (skin, style, hair, boot, beard)=>({ skin, style, hair, boot, beard, acc:{} });
+  const put = (kit, lk, o, p)=>{ const a = P(kit, lk, o); a.pose({ size:S, ...p, x:p.x-34, z:p.y, y:0 }); scene.add(a.group); };
+  put(kits.home, { ...look("#e3a97f", "short", "#2a1c14", "#ff5a1f"), acc:{ wristbands:"#ffffff" } }, { num:10 }, { x:37.2, y:22.6, pose:"run", ph:.9, yaw:Math.PI+.25 });
+  put(kits.away, look("#8a5530", "dreads", "#1e1611", "#ffffff"), { num:4 }, { x:33.4, y:18.6, pose:"jog", ph:2.4, yaw:.75 });
+  put(kits.away, look("#f2caa4", "short", "#c98a3a", "#22252c"), { num:3 }, { x:40.2, y:25.4, pose:"run", ph:3.9, yaw:Math.PI+.1 });
+  put(kits.away, look("#c0864f", "buzz", "#1e1611", "#e0241c"), { num:5 }, { x:27.2, y:14.2, pose:"jog", ph:.6, yaw:.5 });
+  put(kits.home, look("#5a3822", "afro", "#1e1611", "#b6f23a"), { num:9 }, { x:28.6, y:20.4, pose:"run", ph:2.2, yaw:Math.PI-.2 });
+  put(kits.home, look("#f2caa4", "ponytail", "#d9b45a", "#ff4fa0"), { num:7 }, { x:43.4, y:17.6, pose:"run", ph:5.2, yaw:Math.PI+.35 });
+  put({ shirt:"#7ee05a", shorts:"#1b2740", trim:"#1b2740" }, look("#e3a97f", "mohawk", "#2a1c14", "#22252c"), { num:1, role:"gk" }, { x:34.4, y:2.2, pose:"keeper", ph:0, yaw:.1 });
+  const b = makeBall(.3); b.position.set(37.9-34, .3, 21.3); b.rotation.set(.4, .7, 0); scene.add(b);
+}
+const shot = (scene, cam, W, H, k, cls, hud)=>{ gl.setPixelRatio(1); gl.setSize(W*k, H*k, false); gl.render(scene, cam); const c = document.createElement("canvas"); c.width = W*k; c.height = H*k; c.className = cls; const g = c.getContext("2d"); g.drawImage(cv, 0, 0); if(hud){ g.scale(k, k); SoccerKit.drawScoreboard(g, W, { hudTop:18, minute:22, home:{ abbr:"MAC TA", score:0, kit:kits.home }, away:{ abbr:"HAP JER", score:0, kit:kits.away } }); } return c; };
+for(const id of Object.keys(STADIUMS)){
+  if(only && id!==only) continue;
+  const t = performance.now(), a = buildArena(id, kits, gl); cast(a.scene);
+  const s = document.createElement("section"), row = document.createElement("div"); row.className = "r"; s.innerHTML = `<h2>${STADIUMS[id].name}</h2><p>${TEXT[id]}</p>`; s.id = id;
+  row.append(shot(a.scene, gameCamera(390, 844, { x:35.2, y:17, zoom:22, screenY:.66, tilt:.42 }), 390, 844, 2, "g", true));
+  const far = new THREE.PerspectiveCamera(40, 880/649, 1, 1400), v = { local:[[62, 44, 112], [-4, 2, 22]], sea:[[58, 58, 138], [0, 0, 20]] }[id] || [[88, 78, 156], [0, -4, 42]]; far.position.set(...v[0]); far.lookAt(...v[1]);
+  row.append(shot(a.scene, far, 880, 649, 2, "w")); s.append(row); document.body.append(s);
+  stats[id] = { ms:Math.round(performance.now()-t), fans:a.fans, tris:gl.info.render.triangles, calls:gl.info.render.calls };
+}
+document.title = "ready";
+</script></body></html>
