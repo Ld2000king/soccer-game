@@ -258,3 +258,8 @@ The user's player is customisable: hair style, hair colour, skin tone and boot c
 - **Close-ups share the pitch's scene.** `DribbleChallenge` and `CornerPick` build a small situation and draw it with `SoccerKit.drawScene`, so they have the same camera, stadium and players.
 - **A lost duel must look lost.** In the dribble, `lane === defLane` means the defender took the ball and anything else means you are past him. Resolve skill rolls into the lanes before animating, never into the text alone.
 - New moment types go in `buildSituation` and `playOutcome`. Keep the moment readable above the panel; `liftForPanel` frames the ball and goal between the scoreboard and the top of the panel.
+- **Entry screen** (`js/entry.js`, drawn by `Arena3D.drawEntry` with the sets in `js/arena-entry.js`): three looks, `kick`, `tunnel` and `locker`.
+  - No saved player: always `kick`, and a goal opens the create screen. With a career: random on every visit, never the same look twice running.
+  - The keeper always dives the wrong way here. The kick is a door into the game, not a challenge.
+  - Name, look, kit, home ground, season and week come from `Career.peekSave()`.
+  - `Arena3D.closeEntry()` frees the sets when the screen is left. Without 3D the same buttons sit on a plain background.

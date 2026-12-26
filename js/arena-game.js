@@ -4,6 +4,7 @@
 // window.Arena3D once the players have loaded; every draw function returns false when it
 // can't draw (nothing prepared, or no WebGL) and the caller falls back to its flat drawing.
 import { THREE, STADIUMS, buildArena, makeBall } from "./arena.js";
+import { buildTunnel, buildLocker } from "./arena-entry.js";
 
 const SIZE = 1.42;                      // players are larger than life so they read on a phone
 const BALL = .27;
@@ -94,13 +95,13 @@ function start(){
 
   // ---------- render into the caller's canvas ----------
   function size(w, h){ if(canvas.width < w || canvas.height < h) gl.setSize(Math.max(canvas.width, w), Math.max(canvas.height, h), false); }
-  function paint(ctx, W, H, dpr, t, share = 1){
+  function paint(ctx, W, H, dpr, t, share = 1, scene = world.scene){
     const k = Math.min(dpr, 2)*quality.scale*share, w = Math.max(2, Math.round(W*k)), h = Math.max(2, Math.round(H*k));
     size(w, h); gl.setViewport(0, 0, w, h); gl.setScissor(0, 0, w, h); gl.setScissorTest(true);
     // the crowd is never quite still, and jumps after a goal
-    const joy = Math.max(0, 1-(t-(world.goalAt ?? -9))/3.5); world.fanGroups.forEach((g, i)=>{ g.position.y = Math.abs(Math.sin(t*(2.2+joy*5)+i*1.6))*(.05+joy*.42); });
+    if(world){ const joy = Math.max(0, 1-(t-(world.goalAt ?? -9))/3.5); world.fanGroups.forEach((g, i)=>{ g.position.y = Math.abs(Math.sin(t*(2.2+joy*5)+i*1.6))*(.05+joy*.42); }); }
     gl.shadowMap.autoUpdate = !quality.slow || frame%3===0;
-    gl.render(world.scene, cam);
+    gl.render(scene, cam);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingQuality = "high"; ctx.drawImage(canvas, 0, canvas.height-h, w, h, 0, 0, Math.round(W*dpr), Math.round(H*dpr)); ctx.restore();
   }
   const lens = (W, H, f, cy)=>{ cam.fov = 2*Math.atan(H/2/f)*180/Math.PI; cam.aspect = W/H; cam.setViewOffset(W, H, 0, H/2-cy, W, H); cam.updateProjectionMatrix(); };
@@ -108,7 +109,7 @@ function start(){
   function straight(W, H, f, eye, back, horizon){ lens(W, H, f, horizon); cam.position.set(0, eye, back); cam.rotation.set(0, 0, 0); }
 
   let lost = false;
-  canvas.addEventListener("webglcontextlost", ev=>{ ev.preventDefault(); lost = true; world = null; worldKey = ""; actors.clear(); });
+  canvas.addEventListener("webglcontextlost", ev=>{ ev.preventDefault(); lost = true; world = null; tunnel = locker = null; worldKey = ""; actors.clear(); });
   canvas.addEventListener("webglcontextrestored", ()=>{ lost = false; });
 
   // ---------- what the game calls ----------
@@ -173,7 +174,56 @@ function start(){
     world.ball.visible = false; world.net.scale.z = 1; paint(ctx, W, H, dpr, t); return true;
   }
 
-  window.Arena3D = { prepare, drawScene, drawAim, drawPad, drawPortrait, quality,
+  // ---------- the entry screen (js/entry.js) ----------
+  // kind: "kick" (a ball in front of goal), "tunnel" (walking out) or "locker" (your shirt).
+  // me: { kit, look, name, ground }. go: 0..1, how far the leaving animation has got; for
+  // the kick also aim = { x, y }, where on the goal line the ball goes, in metres.
+  // Returns where things are on screen, or false when it can't draw.
+  const TUNNEL = 74, MATES = [[-1.3, 3.6, 9, { skin:"#5a3822", style:"afro", hair:"#1e1611", boot:"#b6f23a", acc:{} }], [1.5, 5.4, 7, { skin:"#f2caa4", style:"ponytail", hair:"#d9b45a", boot:"#ff4fa0", acc:{} }]];
+  let locker = null, tunnel = null;
+  function drawEntry(ctx, W, H, dpr, kind, me, t, go = 0, aim = null){
+    if(quality.off || lost) return false;
+    const mid = H/2-Math.max(0, 700-H)*.5;                    // short screens: lift the picture clear of the buttons
+    const kit = SoccerKit.normKit(me.kit), v = new THREE.Vector3(), px = (x, y, z)=>{ v.set(x, y, z).project(cam); return { x:(v.x+1)/2*W, y:(1-v.y)/2*H }; };
+    if(kind==="locker"){
+      if(!locker){ const ink = _crestContrast(kit.shirt, kit.trim) > 1.9 ? kit.trim : _crestLum(kit.shirt) > .4 ? "#16203a" : "#ffffff"; gl.localClippingEnabled = true; locker = buildLocker({ ...me, kit, ink }); }
+      pace(performance.now()); frame++;
+      lens(W, H, Math.min(H/2/Math.tan(41*Math.PI/360), W*3.1), H/2); cam.position.set(Math.sin(t*.35)*.12, 2, 7.5-go*2.4); cam.up.set(0, 1, 0); cam.lookAt(0, 1.5+go*.35, 0);
+      locker.hang.rotation.set(0, -.1+Math.sin(t*.8)*.05, Math.sin(t*1.1)*.018);
+      paint(ctx, W, H, dpr, t, 1, locker.scene); return {};
+    }
+    prepare(kind==="tunnel" ? "night" : me.ground, kit, { shirt:"#ffffff", shorts:"#1b2740" });
+    pace(performance.now());
+    if(kind==="tunnel"){
+      if(!tunnel){ tunnel = buildTunnel(TUNNEL, _crestLum(kit.shirt) > .12 ? kit.shirt : "#ffd21a"); world.scene.add(tunnel); }
+      begin();
+      const z = TUNNEL, run = go*go*7, walk = go > 0;
+      lens(W, H, H/2/Math.tan(26*Math.PI/180), H/2); cam.position.set(Math.sin(t*.5)*.05, 1.75+Math.sin(t*1.1)*.02, z+8.2-run*.8); cam.up.set(0, 1, 0); cam.lookAt(0, 2.05, z-run);
+      actor(world, "entry", kit, me.look, { num:10 }).pose({ x:.05, z:z+2.1-run, pose:walk ? "run" : "idle", ph:walk ? go*9 : t*1.8, yaw:Math.PI, size:SIZE });
+      MATES.forEach(([x, d, num, look], i)=> actor(world, "mate"+i, kit, look, { num }).pose({ x, z:z-d-run*1.2, pose:walk ? "run" : "idle", ph:walk ? go*9+i+1 : t*1.8+i*2, yaw:Math.PI, size:SIZE }));
+      world.ball.visible = false; paint(ctx, W, H, dpr, t); return {};
+    }
+    begin();
+    const fly = aim ? 1-Math.pow(1-go, 2.2) : 0, spot = 11, from = { x:0, y:.3, z:spot }, to = aim || { x:0, y:1 };
+    lens(W, H, Math.min(H/2/Math.tan(25*Math.PI/180), W*2.4), mid); cam.position.set(0, 2.2, 19); cam.up.set(0, 1, 0); cam.lookAt(0, 2.6, 0);
+    const side = to.x > 0 ? -1 : 1, dive = aim ? Math.min(1, go*1.5) : 0;                                // he always goes the wrong way: nobody is kept out of the game
+    actor(world, "keeper", SoccerKit.normKit(keeperKitFor(kit, kit)), { skin:"#c0864f", style:"mohawk", hair:"#1e1611", boot:"#22252c", acc:{} }, { num:1, role:"gk" }).pose({ x:aim ? side*dive*1.7 : Math.sin(t*1.7)*.35, y:Math.sin(Math.PI*Math.min(1, dive))*.25, z:.5, pose:"keeper", ph:(t*3)%TAU, yaw:0, lean:side*dive*.8, size:1.25 });
+    world.ball.visible = true; world.ball.scale.setScalar(1.1);
+    rollBall(from.x+(to.x-from.x)*fly, from.y+(to.y-from.y)*fly+Math.sin(Math.PI*fly)*.5, spot+(-1-spot)*fly);
+    const hit = aim && go >= 1; if(hit && !(world.goalAt > t-4)) world.goalAt = t;
+    world.net.scale.z = hit ? 1+Math.sin((t-world.goalAt)*18)*.3*Math.exp(-(t-world.goalAt)*2.5) : 1;
+    paint(ctx, W, H, dpr, t); world.ball.scale.setScalar(1);
+    const a = px(0, 0, 0), b = px(1, 0, 0); return { ball:px(0, .3, spot), line:a, m:b.x-a.x };
+  }
+  // keep: the player goes on to a career whose home ground is the one just built
+  function closeEntry(keep){
+    const free = g=> g.traverse(o=>{ if(o.geometry && !o.isSkinnedMesh) o.geometry.dispose(); if(o.skeleton) o.skeleton.dispose(); for(const m of [].concat(o.material || [])){ if(m.map && !o.isSkinnedMesh) m.map.dispose(); m.dispose(); } if(o.isLight && o.shadow) o.shadow.dispose(); });
+    if(tunnel){ tunnel.removeFromParent(); free(tunnel); tunnel = null; keep = false; }
+    if(!keep) clear(); else if(world) world.goalAt = undefined;
+    if(locker){ free(locker.scene); locker = null; }
+  }
+
+  window.Arena3D = { prepare, drawScene, drawAim, drawPad, drawPortrait, drawEntry, closeEntry, quality,
     stats:()=>({ key:worldKey, builds, tris:gl.info.render.triangles, calls:gl.info.render.calls, fans:world && world.fans, actors:actors.size, scale:quality.scale, slow:!!quality.slow }) };
   window.dispatchEvent(new Event("arena-ready"));
 }

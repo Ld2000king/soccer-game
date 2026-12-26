@@ -634,46 +634,19 @@ function backToOffersOrDashboard(){
   }
 }
 
-// ---------- MENU ----------
-function renderMenuStats(){
-  const saved = Career.peekSave();
-  const p = saved && saved.player;
-  $("#menu-stat-season").textContent = saved ? saved.season : "—";
-  $("#menu-stat-week").textContent = saved ? saved.week : "—";
-  $("#menu-stat-rep").textContent = p ? p.reputation : "—";
-
-  // an in-progress career greets you with its own badge instead of the generic ball
-  const club = p && CLUBS.find(c=>c.id===p.clubId);
-  const badge = $("#menu-club-badge");
-  if(club){
-    badge.innerHTML = clubCrestSVG(club, 74);
-    badge.hidden = false;
-    $("#menu-club-name").textContent = club.name;
-    $("#menu-club-name").hidden = false;
-  } else {
-    badge.hidden = true;
-    $("#menu-club-name").hidden = true;
-  }
-}
-
 // ---------- WIRE STATIC BUTTONS ----------
 document.addEventListener("DOMContentLoaded", ()=>{
   initCreateScreen();
-  renderMenuStats();
-
-  if(Career.hasSave()){
-    $("#btn-continue").style.display = "block";
-  }
-
-  $("#btn-new-game").addEventListener("click", ()=>{
-    createState = {position:null, clubId:null};
-    showScreen("screen-create");
-    CreateLook.reset();
-  });
-
-  $("#btn-continue").addEventListener("click", ()=>{
-    Career.load();
-    goDashboard();
+  Entry.start({
+    onNew(){
+      createState = {position:null, clubId:null};
+      showScreen("screen-create");
+      CreateLook.reset();
+    },
+    onContinue(){
+      Career.load();
+      goDashboard();
+    },
   });
 
   $("#btn-start-career").addEventListener("click", ()=>{
