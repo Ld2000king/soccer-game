@@ -136,14 +136,14 @@ const Career = {
     return Math.round((avg/20)*10)/10;
   },
 
-  // ---- Effective stats: base + equipped boots ----
+  // ---- Effective stats: base + equipped boots + lifestyle ----
   bootsBonus(statId){
     const boots = BOOTS.find(b=>b.id===this.state.player.boots);
     return (boots && boots.boosts[statId]) || 0;
   },
   effectiveStat(statId){
     const p = this.state.player;
-    return Math.min(99, (p[statId]||0) + this.bootsBonus(statId));
+    return Math.min(99, (p[statId]||0) + this.bootsBonus(statId) + this.lifestyleBonus(statId));
   },
 
   // ---- Star Bucks skill upgrades ----
@@ -333,7 +333,7 @@ const Career = {
     if(this.state.week > totalRounds){
       this._endOfSeason();
     }
-    this._chargeLifestyleUpkeep();
+    this.state.player.energy = Math.min(100, this.state.player.energy + this.lifestylePerks().energy);
     this._weeklyRelationshipDrift();
     this.state.player.money += this.sponsorIncome();
     if(!this.state.pendingTransfer){
@@ -345,24 +345,33 @@ const Career = {
     this.save();
   },
 
-  // ---- Lifestyle shop: one item owned per category, cost once + upkeep weekly ----
-  lifestyleUpkeep(){
-    const p = this.state.player;
-    let total = 0;
+  // ---- Lifestyle: one item owned per category, paid for once, improves the player for good ----
+  lifestyleLevel(categoryId){   // position on the category's ladder, -1 when nothing is owned
+    const cat = LIFESTYLE_CATEGORIES.find(c=>c.id===categoryId), owned = (this.state.player.lifestyle||{})[categoryId];
+    return cat ? cat.items.findIndex(i=>i.id===owned) : -1;
+  },
+  // everything owned, added up: { boosts:{stat:n}, energy, stamina, bucks }
+  lifestylePerks(){
+    const sum = { boosts:{}, energy:0, stamina:0, bucks:0 };
     LIFESTYLE_CATEGORIES.forEach(cat=>{
-      const ownedId = p.lifestyle && p.lifestyle[cat.id];
-      if(!ownedId) return;
-      const item = cat.items.find(i=>i.id===ownedId);
-      if(item) total += item.upkeep;
+      const item = cat.items[this.lifestyleLevel(cat.id)];
+      if(!item) return;
+      const k = item.perks;
+      STAT_KEYS.forEach(s=>{ const n = ((k.boosts||{})[s]||0) + (k.all||0); if(n) sum.boosts[s] = (sum.boosts[s]||0) + n; });
+      ["energy","stamina","bucks"].forEach(n=> sum[n] += k[n]||0);
     });
-    return total;
+    return sum;
+  },
+  lifestyleBonus(statId){ return this.lifestylePerks().boosts[statId] || 0; },
+  matchEnergyCost(){
+    return Math.round(this.currentWorkRate().energyCost * (1 - this.lifestylePerks().stamina/100));
   },
 
   buyLifestyleItem(categoryId, itemId){
     const p = this.state.player;
     const cat = LIFESTYLE_CATEGORIES.find(c=>c.id===categoryId);
     const item = cat && cat.items.find(i=>i.id===itemId);
-    if(!item || p.money < item.cost) return false;
+    if(!item || p.money < item.cost || cat.items.indexOf(item) <= this.lifestyleLevel(categoryId)) return false;
     p.money -= item.cost;
     p.lifestyle[categoryId] = itemId;
     if(item.morale) p.morale = Math.max(0, Math.min(100, p.morale+item.morale));
@@ -402,7 +411,7 @@ const Career = {
     if(starMan) p.starMan = (p.starMan||0) + 1;
 
     // Star Bucks: the currency you spend on skill upgrades
-    const earned = Math.max(2, Math.round(rating*4 + goals*20 + assists*12 + (starMan?30:0)));
+    const earned = Math.max(2, Math.round((rating*4 + goals*20 + assists*12 + (starMan?30:0)) * (1 + this.lifestylePerks().bucks/100)));
     p.starBucks += earned;
 
     // relationships react to the performance
@@ -422,19 +431,6 @@ const Career = {
     const p = this.state.player;
     if(!p.ratingsCount) return null;
     return Math.round((p.ratingsSum/p.ratingsCount)*10)/10;
-  },
-
-  _chargeLifestyleUpkeep(){
-    const p = this.state.player;
-    const upkeep = this.lifestyleUpkeep();
-    if(upkeep<=0) return;
-    if(p.money>=upkeep){
-      p.money -= upkeep;
-    } else {
-      p.money = 0;
-      p.morale = Math.max(0, p.morale-5);
-      this.addNews(`התחזוקה של אורח החיים שלך יקרה מדי — לא הצלחת לשלם החודש!`);
-    }
   },
 
   _absWeek(){

@@ -335,72 +335,76 @@ const LIFE_EVENTS = [
 ];
 
 // ===== Lifestyle shop =====
-// Each category is a one-item-owned-at-a-time upgrade ladder: buying a new
-// tier replaces the old one (no refund). cost is one-time, upkeep is
-// deducted from wages every week — the tension is real luxury vs. real bills.
+// Each category is a one-item-owned-at-a-time upgrade ladder: a new tier
+// replaces the old one (no refund) and is always at least as good. cost is paid
+// once and nothing is ever deducted afterwards: what you own makes you better.
+// perks, active for as long as you own the item:
+//   boosts {stat:n}  added to that ability      all n      added to every ability
+//   energy n         extra energy every week    stamina n  % less energy spent in a match
+//   bucks n          % more Star Bucks from every match
 const LIFESTYLE_CATEGORIES = [
   {
     id:"car", label:"רכב", icon:"🚗",
     items:[
-      { id:"bike", name:"אופניים ישנות", cost:800, upkeep:0, morale:2, reputation:0,
+      { id:"bike", name:"אופניים ישנות", cost:800, perks:{ boosts:{physical:1} }, morale:2, reputation:0,
         flavor:"זה משהו." },
-      { id:"family_car", name:"רכב משפחתי סביר", cost:12000, upkeep:80, morale:5, reputation:1,
+      { id:"family_car", name:"רכב משפחתי סביר", cost:12000, perks:{ boosts:{physical:1, pace:1} }, morale:5, reputation:1,
         flavor:"נוח, כלכלי, משעמם." },
-      { id:"sports_car", name:"מכונית ספורט אדומה", cost:65000, upkeep:350, morale:10, reputation:3,
+      { id:"sports_car", name:"מכונית ספורט אדומה", cost:65000, perks:{ boosts:{physical:1, pace:3} }, morale:10, reputation:3,
         flavor:"האוהדים מצלמים אותך בכניסה לאצטדיון." },
-      { id:"monster_truck", name:"רכב שטח עם צמיגי מונסטר טראק", cost:150000, upkeep:500, morale:14, reputation:2,
+      { id:"monster_truck", name:"רכב שטח עם צמיגי מונסטר טראק", cost:150000, perks:{ boosts:{physical:4, pace:3} }, morale:14, reputation:2,
         flavor:"לא ברור למה, אבל האוהדים אוהבים את זה." },
-      { id:"supercar", name:"סופר-קאר מוזהב", cost:280000, upkeep:900, morale:18, reputation:6,
+      { id:"supercar", name:"סופר-קאר מוזהב", cost:280000, perks:{ boosts:{physical:4, pace:6} }, morale:18, reputation:6,
         flavor:"מנוע שנשמע עד הרובע הבא." },
     ],
   },
   {
     id:"phone", label:"טלפון", icon:"📱",
     items:[
-      { id:"basic_phone", name:"טלפון עם מקשים", cost:150, upkeep:0, morale:1, reputation:0,
+      { id:"basic_phone", name:"טלפון עם מקשים", cost:150, perks:{ boosts:{passing:1} }, morale:1, reputation:0,
         flavor:"עושה שיחות. זהו." },
-      { id:"smartphone", name:"סמארטפון חדיש", cost:3500, upkeep:20, morale:4, reputation:1,
+      { id:"smartphone", name:"סמארטפון חדיש", cost:3500, perks:{ boosts:{passing:2}, bucks:10 }, morale:4, reputation:1,
         flavor:"סוף סוף אפשר לראות את הסטטיסטיקות שלך באיכות טובה." },
-      { id:"diamond_phone", name:"טלפון מוזהב משובץ יהלומים", cost:45000, upkeep:100, morale:9, reputation:4,
+      { id:"diamond_phone", name:"טלפון מוזהב משובץ יהלומים", cost:45000, perks:{ boosts:{passing:3}, bucks:20 }, morale:9, reputation:4,
         flavor:"שוקל טונה, נראה מגוחך, אתה אוהב אותו." },
-      { id:"president_line", name:"קו ישיר לנשיא המדינה", cost:500000, upkeep:300, morale:20, reputation:10,
+      { id:"president_line", name:"קו ישיר לנשיא המדינה", cost:500000, perks:{ boosts:{passing:5}, bucks:35 }, morale:20, reputation:10,
         flavor:"אין באמת שימוש לזה, אבל זה מרשים בדוכן העיתונות." },
     ],
   },
   {
     id:"home", label:"בית", icon:"🏠",
     items:[
-      { id:"studio", name:"דירת סטודיו צנועה", cost:20000, upkeep:150, morale:5, reputation:0,
+      { id:"studio", name:"דירת סטודיו צנועה", cost:20000, perks:{ energy:5 }, morale:5, reputation:0,
         flavor:"קטן, אבל שלך." },
-      { id:"villa", name:"וילה עם בריכה", cost:400000, upkeep:2000, morale:15, reputation:5,
+      { id:"villa", name:"וילה עם בריכה", cost:400000, perks:{ boosts:{defending:2}, energy:10 }, morale:15, reputation:5,
         flavor:"מסיבות בריכה בכל סוף שבוע." },
-      { id:"penthouse", name:"פנטהאוז עם נוף לים", cost:900000, upkeep:4000, morale:22, reputation:8,
+      { id:"penthouse", name:"פנטהאוז עם נוף לים", cost:900000, perks:{ boosts:{defending:4}, energy:15 }, morale:22, reputation:8,
         flavor:"אתה רואה את האצטדיון מהמרפסת." },
-      { id:"scottish_castle", name:"טירה סקוטית עתיקה", cost:3000000, upkeep:9000, morale:30, reputation:12,
+      { id:"scottish_castle", name:"טירה סקוטית עתיקה", cost:3000000, perks:{ boosts:{defending:6}, energy:20 }, morale:30, reputation:12,
         flavor:"אף אחד לא יודע למה קנית טירה בסקוטלנד." },
     ],
   },
   {
     id:"jet", label:"תעופה", icon:"✈️",
     items:[
-      { id:"business_class", name:"מנוי מחלקת עסקים", cost:8000, upkeep:100, morale:6, reputation:1,
+      { id:"business_class", name:"מנוי מחלקת עסקים", cost:8000, perks:{ stamina:10 }, morale:6, reputation:1,
         flavor:"טיסות בנוחות, בלי לעמוד בתור." },
-      { id:"private_jet", name:"מטוס פרטי קטן", cost:2000000, upkeep:8000, morale:20, reputation:10,
+      { id:"private_jet", name:"מטוס פרטי קטן", cost:2000000, perks:{ boosts:{shooting:2}, stamina:30 }, morale:20, reputation:10,
         flavor:"נוחת ממש ליד האצטדיון בכל משחק חוץ." },
-      { id:"jumbo_karaoke", name:"מטוס ג'מבו פרטי עם חדר קריוקי", cost:12000000, upkeep:30000, morale:35, reputation:20,
+      { id:"jumbo_karaoke", name:"מטוס ג'מבו פרטי עם חדר קריוקי", cost:12000000, perks:{ boosts:{shooting:5}, stamina:50 }, morale:35, reputation:20,
         flavor:"למה בכלל צריך את זה? כי אפשר." },
     ],
   },
   {
     id:"partner", label:"זוגיות", icon:"❤️",
     items:[
-      { id:"blind_date", name:"פגישה עיוורת מביכה", cost:300, upkeep:0, morale:-2, reputation:0,
-        flavor:"זה לא הלך כמו שקיווית..." },
-      { id:"steady_partner", name:"בן/בת זוג יציבים", cost:15000, upkeep:250, morale:12, reputation:0, chemistry:5,
+      { id:"blind_date", name:"פגישה עיוורת מביכה", cost:300, perks:{ boosts:{dribbling:1} }, morale:1, reputation:0,
+        flavor:"זה לא הלך כמו שקיווית... אבל למדת לצאת ממצבים מביכים." },
+      { id:"steady_partner", name:"בן/בת זוג יציבים", cost:15000, perks:{ all:2, energy:3 }, morale:12, reputation:0, chemistry:5,
         flavor:"מישהו לחזור אליו הביתה אחרי משחק קשה." },
-      { id:"celeb_romance", name:"רומן עם זמר/ת מפורסם/ת", cost:60000, upkeep:600, morale:18, reputation:8,
+      { id:"celeb_romance", name:"רומן עם זמר/ת מפורסם/ת", cost:60000, perks:{ all:3, energy:3, bucks:10 }, morale:18, reputation:8,
         flavor:"הפפראצי לא מרפים, אבל זה שווה את זה." },
-      { id:"royal_wedding", name:"חתונה מלכותית ענקית", cost:800000, upkeep:0, morale:40, reputation:15,
+      { id:"royal_wedding", name:"חתונה מלכותית ענקית", cost:800000, perks:{ all:5, energy:8, bucks:15 }, morale:40, reputation:15,
         flavor:"כל הארץ צפתה בטקס בשידור חי." },
     ],
   },

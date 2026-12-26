@@ -274,7 +274,9 @@ const MatchController = {
 
       const bar = new TimingBar($("#match-timing-track"), $("#match-timing-zone"), $("#match-timing-marker"));
       bar.setZone(30, 30+Math.random()*40);
-      bar.speed = 1.6 + Career.overall()/100;
+      // a better player gets more time on the ball, a stronger opponent gives less
+      const rival = ctx.myIsHome ? ctx.awayClub : ctx.homeClub;
+      bar.speed = Math.max(1.5, 2.05 + (rival.rating - Career.overall())/120);
       bar.start();
 
       const btn = $("#btn-match-timing-hit");
@@ -406,7 +408,7 @@ const MatchController = {
     const resultKind = myGoals>oppGoals ? "win" : myGoals<oppGoals ? "loss" : "draw";
 
     p.appearances++;
-    p.energy = Math.max(0, p.energy - Career.currentWorkRate().energyCost);
+    p.energy = Math.max(0, p.energy - Career.matchEnergyCost());
 
     const perf = ctx.perf;
     const { rating, starMan, earned } = Career.applyMatchRating({

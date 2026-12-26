@@ -119,7 +119,7 @@ function renderDashboard(){
   bars.innerHTML = "";
   STAT_KEYS.forEach(k=>{
     const eff = Career.effectiveStat(k);
-    const bonus = Career.bootsBonus(k);
+    const bonus = Career.bootsBonus(k) + Career.lifestyleBonus(k);
     const row = document.createElement("div");
     row.className = "stat-row";
     row.innerHTML = `<div class="stat-label">${STAT_LABELS[k]}</div>
@@ -175,38 +175,50 @@ function renderEventScreen(){
 }
 
 // ---------- LIFESTYLE SHOP ----------
+// a perks object (an item's, or the sum of all you own) as short labels
+function perkLabels(k){
+  const out = [], b = k.boosts || {};
+  if(k.all) out.push(`כל היכולות +${k.all}`);
+  STAT_KEYS.forEach(s=>{ if(b[s]) out.push(`${STAT_LABELS[s]} +${b[s]}`); });
+  if(k.energy) out.push(`אנרגיה +${k.energy} כל שבוע`);
+  if(k.stamina) out.push(`${k.stamina}% פחות עייפות במשחק`);
+  if(k.bucks) out.push(`סטארבקס +${k.bucks}%`);
+  return out;
+}
+function perkChips(labels){ return labels.map(l=>`<span class="perk-chip">${l}</span>`).join(""); }
+
 function renderLifestyleScreen(){
   const p = Career.state.player;
   $("#lifestyle-money").textContent = p.money.toLocaleString();
 
-  const upkeep = Career.lifestyleUpkeep();
-  $("#lifestyle-upkeep-banner").textContent = upkeep>0
-    ? `תחזוקה שבועית כוללת: ${upkeep.toLocaleString()}₪ מנוכה מהמשכורת כל שבוע`
-    : "";
+  const mine = perkLabels(Career.lifestylePerks());
+  $("#lifestyle-perks-banner").innerHTML = mine.length
+    ? `<b>השיפורים שלך עכשיו</b><div class="perk-row">${perkChips(mine)}</div>`
+    : "משלמים פעם אחת, והשחקן שלך משתפר לתמיד";
 
   const wrap = $("#lifestyle-categories");
   wrap.innerHTML = "";
   LIFESTYLE_CATEGORIES.forEach(cat=>{
-    const ownedId = p.lifestyle[cat.id];
+    const level = Career.lifestyleLevel(cat.id);
     const section = document.createElement("div");
     section.className = "lifestyle-category";
     section.innerHTML = `<div class="lifestyle-category-title">${cat.icon} ${cat.label}</div>`;
     const grid = document.createElement("div");
     grid.className = "lifestyle-items";
-    cat.items.forEach(item=>{
-      const owned = ownedId===item.id;
+    cat.items.forEach((item, i)=>{
+      const owned = i===level, passed = i<level;   // passed: you already own something better
       const canAfford = p.money >= item.cost;
       const card = document.createElement("div");
-      card.className = "lifestyle-item" + (owned ? " owned" : "");
+      card.className = "lifestyle-item" + (owned ? " owned" : passed ? " passed" : "");
       card.innerHTML = `
         ${owned ? `<div class="lifestyle-item-badge">בבעלותך</div>` : ""}
         <div class="lifestyle-item-name">${item.name}</div>
         <div class="lifestyle-item-flavor">${item.flavor || ""}</div>
-        <div class="lifestyle-item-cost">${item.cost.toLocaleString()}₪</div>
-        ${item.upkeep>0 ? `<div class="lifestyle-item-upkeep">תחזוקה: ${item.upkeep.toLocaleString()}₪/שבוע</div>` : ""}
-        <button class="lifestyle-buy-btn" ${owned || !canAfford ? "disabled" : ""}>${owned ? "בבעלותך" : "קנה"}</button>
+        <div class="perk-row">${perkChips(perkLabels(item.perks))}</div>
+        <div class="lifestyle-item-cost">${item.cost.toLocaleString()}₪ <small>חד פעמי</small></div>
+        <button class="lifestyle-buy-btn" ${owned || passed || !canAfford ? "disabled" : ""}>${owned ? "בבעלותך" : passed ? "יש לך טוב יותר" : level>=0 ? "שדרג" : "קנה"}</button>
       `;
-      if(!owned){
+      if(!owned && !passed){
         card.querySelector(".lifestyle-buy-btn").addEventListener("click", ()=>{
           if(Career.buyLifestyleItem(cat.id, item.id)) renderLifestyleScreen();
         });
@@ -231,7 +243,7 @@ function renderSkills(){
   const list = $("#skills-list");
   list.innerHTML = "";
   STAT_KEYS.forEach(k=>{
-    const base = p[k], eff = Career.effectiveStat(k), bonus = Career.bootsBonus(k);
+    const base = p[k], eff = Career.effectiveStat(k), bonus = Career.bootsBonus(k), life = Career.lifestyleBonus(k);
     const cost = Career.upgradeCost(k);
     const maxed = base >= p.potential;
     const row = document.createElement("div");
@@ -239,7 +251,7 @@ function renderSkills(){
     row.innerHTML = `
       <div class="skill-val">${eff}</div>
       <div class="skill-info">
-        <div class="skill-name">${STAT_LABELS[k]}${bonus?`<span class="skill-boost">+${bonus} נעליים</span>`:""}</div>
+        <div class="skill-name">${STAT_LABELS[k]}${bonus?`<span class="skill-boost">+${bonus} נעליים</span>`:""}${life?` <span class="skill-boost">+${life} לייף סטייל</span>`:""}</div>
         <div class="skill-track"><div class="skill-fill" style="width:${(base/p.potential)*100}%"></div></div>
       </div>
       <button class="skill-buy" ${maxed || !Career.canUpgrade(k) ? "disabled" : ""}>
@@ -348,7 +360,7 @@ function renderCareerStats(){
     ["מוניטין", p.reputation],
     ["שכר שבועי", p.wage.toLocaleString()+"₪"],
     ["הכנסה מחסויות", Career.sponsorIncome().toLocaleString()+"₪/שבוע"],
-    ["תחזוקת לייף סטייל", Career.lifestyleUpkeep().toLocaleString()+"₪/שבוע"],
+    ["שיפורי לייף סטייל", perkLabels(Career.lifestylePerks()).join(" • ") || "—"],
   ];
   $("#career-stats-body").innerHTML = rows.map(([l,v])=>
     `<div class="cs-row"><span class="cs-label">${l}</span><span class="cs-value">${v}</span></div>`
@@ -511,7 +523,8 @@ function startTrainingFlow(){
 
   trainingBar = new TimingBar($("#timing-track"), $("#timing-zone"), $("#timing-marker"));
   trainingBar.setZone(24, 40 + Math.random()*20);
-  trainingBar.speed = 1.2 + Career.overall()/120; // higher overall = slightly faster (harder)
+  // trained players get a faster bar; boots and lifestyle don't make it harder
+  trainingBar.speed = 1.2 + STAT_KEYS.reduce((n,k)=> n+p[k], 0)/STAT_KEYS.length/120;
   trainingBar.start();
   setTrainingInput();
 
