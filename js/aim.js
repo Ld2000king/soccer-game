@@ -54,6 +54,9 @@ class AimShootout{
     this.keeper = { x:this.W/2, y: this.H*0.68 - 92*0.5 };
     this._raf = null;
     this.vec = null;      // the swipe in progress
+    // the tutorial: a marked part of the goal { row?, col }, and a say in which swipes count
+    this.focus = null;
+    this.accept = null;
   }
 
   start(onResolve){
@@ -71,6 +74,7 @@ class AimShootout{
           this.hint.textContent = this.mode==="shoot" ? "החלק קדימה, לכיוון השער" : "החלק רחוק יותר כדי לצלול";
           return false;
         }
+        if(this.accept && !this.accept(zone)) return false;
         this.vec = null;
         this.locked = true;
         this._resolve(zone.id);
@@ -262,6 +266,13 @@ class AimShootout{
     const real = window.Arena3D && Arena3D.drawAim(ctx, W, H, this.k, this, t);
     if(!real) this._drawFlat(ctx, W, H, t);
 
+    const f = this.phase==="idle" && this.focus;
+    if(f){
+      const g = goalRect(W, H), one = f.row!=null, a = 0.5+Math.sin(t*5)*0.3;
+      ctx.lineWidth = 4; ctx.strokeStyle = `rgba(255,225,58,${a+0.2})`; ctx.fillStyle = `rgba(255,225,58,${a*0.45})`;
+      ctx.beginPath(); ctx.roundRect(g.left+f.col*g.w/3+4, g.top+(one ? f.row*g.h/2 : 0)+4, g.w/3-8, (one ? g.h/2 : g.h)-8, 8); ctx.fill(); ctx.stroke();
+    }
+
     // the part of the goal the swipe is pointing at right now
     if(zone){
       const g = goalRect(W, H);
@@ -273,6 +284,7 @@ class AimShootout{
     if(this.phase==="idle"){
       const from = this.mode==="shoot" ? this.ball : this.keeper;
       if(this.vec) drawSwipeArrow(ctx, from, { x:from.x+this.vec.dx, y:from.y+this.vec.dy }, zone ? "#ffe13a" : "#cfd3d6");
+      else if(f) drawSwipeGhost(ctx, { x:W/2, y:this.mode==="shoot" ? H-30 : from.y }, zoneCenter({ row:f.row!=null ? f.row : 0.5, col:f.col }, W, H), t);
       else if(this.mode==="shoot") drawSwipeGhost(ctx, { x:W/2, y:H-30 }, { x:W/2, y:H*0.3 }, t);
       else drawSwipeGhost(ctx, { x:W/2, y:from.y }, { x:W*(t%3.4<1.7 ? 0.18 : 0.82), y:from.y-14 }, t);
     }

@@ -263,3 +263,8 @@ The user's player is customisable: hair style, hair colour, skin tone and boot c
   - The keeper always dives the wrong way here. The kick is a door into the game, not a challenge.
   - Name, look, kit, home ground, season and week come from `Career.peekSave()`.
   - `Arena3D.closeEntry()` frees the sets when the screen is left. Without 3D the same buttons sit on a plain background.
+- **Tutorial** (`js/tutorial.js`): the coach's first training session, then a four-stop tour of the dashboard.
+  - It runs the real match code: `Tutorial` inherits `MatchController` and overrides `_play`, `_openMinigame` and `_finishKeyMoment`. A change to a minigame shows up in the tutorial by itself.
+  - Lessons per position are in `LESSON_PLAN`. The right gesture always succeeds, a miss is explained and retried, and nobody is held longer than three tries.
+  - It starts after the create screen and from the hub ("איך משחקים"). `Career.state.tutorial` (`practice`, then `tour`) resumes it if the game was closed. It never changes the career.
+  - A new moment type or a changed gesture needs its lesson text updated too.

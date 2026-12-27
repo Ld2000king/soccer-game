@@ -202,6 +202,10 @@
         <span class="hub-icon">📊</span><span class="hub-name">סטטיסטיקות</span>
         <span class="hub-sub">שערים, ציונים, קשרים</span>
       </button>
+      <button id="hub-tutorial" class="hub-tile" type="button">
+        <span class="hub-icon">🎓</span><span class="hub-name">איך משחקים</span>
+        <span class="hub-sub">אימון קצר עם המאמן</span>
+      </button>
     </div>
   </section>
 
@@ -352,6 +356,11 @@
 
     <div id="minigame-overlay" class="minigame-overlay on-pitch hidden">
       <div class="minigame-box">
+        <!-- the tutorial's coach takes the title's place (js/tutorial.js) -->
+        <div class="coach">
+          <canvas class="coach-face" width="56" height="56" aria-hidden="true"></canvas>
+          <div class="coach-say" aria-live="polite"><b id="coach-lead"></b><span id="coach-text"></span></div>
+        </div>
         <h3 id="minigame-title">רגע מכריע!</h3>
 
         <div id="timing-mode" class="hidden">
@@ -382,6 +391,21 @@
           <canvas id="dribble-canvas" width="320" height="260"></canvas>
           <p id="dribble-hint" class="aim-hint">החלק אצבע שמאלה או ימינה כדי לעבור את המגן</p>
         </div>
+
+        <div class="coach-foot">
+          <div id="coach-steps" class="coach-steps" role="img"></div>
+          <button id="coach-skip" class="coach-skip" type="button">דלג על המדריך</button>
+        </div>
+      </div>
+    </div>
+    <div id="coach-finger" class="coach-finger hidden" aria-hidden="true"></div>
+    <div id="coach-card" class="minigame-overlay on-pitch hidden" role="dialog" aria-modal="true" aria-labelledby="coach-card-title">
+      <div class="minigame-box">
+        <canvas class="coach-face coach-face-big" width="120" height="120" aria-hidden="true"></canvas>
+        <h3 id="coach-card-title"></h3>
+        <p id="coach-card-text"></p>
+        <button id="coach-card-yes" class="btn btn-primary btn-lg" type="button"></button>
+        <button id="coach-card-no" class="coach-skip" type="button"></button>
       </div>
     </div>
 
@@ -470,6 +494,16 @@
 
 </div>
 
+<!-- the coach's tour of the dashboard (js/tutorial.js) -->
+<div id="tour" class="tour hidden" role="dialog" aria-modal="true" aria-label="סיור במסך הראשי">
+  <div id="tour-hole" class="tour-hole"></div>
+  <div id="tour-say" class="tour-say">
+    <canvas class="coach-face" width="56" height="56" aria-hidden="true"></canvas>
+    <p id="tour-text" aria-live="polite"></p>
+    <button id="tour-next" type="button"></button>
+  </div>
+</div>
+
 <script src="js/data.js"></script>
 <script src="js/crest.js"></script>
 <script src="js/engine.js"></script>
@@ -484,6 +518,7 @@
 <script src="js/casino.js"></script>
 <script src="js/career.js"></script>
 <script src="js/match.js"></script>
+<script src="js/tutorial.js"></script>
 <script src="js/look.js"></script>
 <script src="js/entry.js"></script>
 <script src="js/ui.js"></script>

@@ -210,6 +210,9 @@ const MatchController = {
     setTimeout(()=> this._openMinigame(ev, kits), 1400);
   },
 
+  // starts a minigame; the tutorial steps in here to coach it
+  _play(game, done){ game.start(done); },
+
   _openMinigame(ev, kits){
     const ctx = this.ctx, p = ctx.p;
     SituationView.caption(null);
@@ -233,7 +236,7 @@ const MatchController = {
       // the free kick's wall is the defending side's: theirs when you shoot, yours when you keep
       const wall = ev.type==="freekick", wallKit = mode==="shoot" ? kits.theirs : kits.mine;
       const aim = new AimShootout($("#aim-canvas"), $("#aim-hint"), mode, {attackerSkill, keeperSkill, keeperKit, keeperLook: mode==="save" ? Career.playerLook() : null, wall, wallKit});
-      aim.start((score, detail)=>{
+      this._play(aim, (score, detail)=>{
         aim.stop();
         this._finishKeyMoment(ev.type, score, detail);
       });
@@ -243,7 +246,7 @@ const MatchController = {
       const heroSkill = Career.overall() + p.reputation/4;
       const oppClub = ctx.myIsHome ? ctx.awayClub : ctx.homeClub;
       const corner = new CornerPick($("#corner-canvas"), $("#corner-hint"), {atkSkill:heroSkill, defSkill:oppClub.rating, sit:SituationView.sit});
-      corner.start((score, detail)=>{
+      this._play(corner, (score, detail)=>{
         corner.stop();
         this._finishKeyMoment(ev.type, score, detail);
       });
@@ -254,7 +257,7 @@ const MatchController = {
       const heroSkill = Career.overall() + p.reputation/4;
       const oppClub = ctx.myIsHome ? ctx.awayClub : ctx.homeClub;
       const pass = new PassSwipe($("#minigame-overlay"), $("#pass-hint"), {view:SituationView, mySkill:heroSkill, oppSkill:oppClub.rating, chemistry:Career.rel("team")});
-      pass.start((score, detail)=>{
+      this._play(pass, (score, detail)=>{
         pass.stop();
         this._finishKeyMoment(ev.type, score, detail);
       });
@@ -265,7 +268,7 @@ const MatchController = {
       const oppClub = ctx.myIsHome ? ctx.awayClub : ctx.homeClub;
 
       const dribble = new DribbleChallenge($("#dribble-canvas"), $("#dribble-hint"), {attackerSkill:heroSkill, defenderSkill:oppClub.rating, kits, heroLook:Career.playerLook()});
-      dribble.start((score, detail)=>{
+      this._play(dribble, (score, detail)=>{
         dribble.stop();
         this._finishKeyMoment(ev.type, score, detail);
       });
@@ -277,15 +280,13 @@ const MatchController = {
       // a better player gets more time on the ball, a stronger opponent gives less
       const rival = ctx.myIsHome ? ctx.awayClub : ctx.homeClub;
       bar.speed = Math.max(1.5, 2.05 + (rival.rating - Career.overall())/120);
-      bar.start();
+      this._play(bar);
 
       const btn = $("#btn-match-timing-hit");
-      const handler = ()=>{
-        btn.removeEventListener("click", handler);
-        const score = bar.hit();
-        this._finishKeyMoment(ev.type, score);
+      btn.onclick = ()=>{
+        btn.onclick = null;
+        this._finishKeyMoment(ev.type, bar.hit());
       };
-      btn.addEventListener("click", handler);
     }
     // the panel's height depends on which minigame is in it; offsetTop is the
     // laid-out position, unaffected by the slide-up animation

@@ -609,6 +609,52 @@ body{
 }
 .on-pitch .btn-primary:active{transform:translateY(3px); box-shadow:inset 0 2px 0 rgba(255,255,255,.55), 0 1px 0 #1c3d05;}
 
+/* ===== Tutorial (js/tutorial.js) ===== */
+.coach, .coach-foot{display:none;}
+.coached .coach{display:flex; align-items:center; gap:10px; margin-bottom:10px; text-align:right;}
+.coached #minigame-title{display:none;}
+.coached .aim-hint{margin-top:6px; min-height:0;}
+.coached .aim-hint:empty{display:none;}
+.coach-face{flex:none; width:56px; height:56px; border-radius:50%; background:linear-gradient(#8fd0ff,#3f8fd8); border:2px solid #fff;}
+.coach-say{
+  position:relative; flex:1; padding:9px 12px; border-radius:14px; background:#fff; color:#14202b;
+  font-size:15px; line-height:1.35; font-weight:600;
+}
+.coach-say::before{content:""; position:absolute; right:-7px; top:50%; margin-top:-7px; border:7px solid transparent; border-right:0; border-left-color:#fff;}
+.coach-say b{display:block; font-weight:900; color:#2c6e05;}
+.coach-say b[hidden]{display:none;}
+.coached .coach-foot{display:flex; align-items:center; justify-content:space-between; margin:8px 2px -8px;}
+.coach-steps{display:flex; gap:7px;}
+.coach-steps i{width:10px; height:10px; border-radius:50%; background:#59616b;}
+.coach-steps i.past{background:#8fdc3a;}
+.coach-steps i.now{background:#ffd21a; width:22px; border-radius:6px;}
+.coach-skip{border:0; background:none; color:#cfd8df; font:600 14px Rubik,Arial,sans-serif; min-height:44px; padding:0 8px; cursor:pointer;}
+.coach-skip[hidden]{display:none;}
+#coach-card .coach-face-big{width:120px; height:120px; margin:-74px auto 8px; display:block;}
+#coach-card h3{margin:0 0 6px; font-size:23px; font-weight:900; color:#fff;}
+#coach-card p{margin:0 0 16px; font-size:16px; line-height:1.45; color:#dfe7d6;}
+#coach-card .btn{width:100%;}
+#coach-card .coach-skip{margin-top:6px;}
+.coach-finger{
+  position:fixed; left:-13px; top:-13px; width:26px; height:26px; border-radius:50%; z-index:60; pointer-events:none;
+  background:#fff; border:3px solid rgba(0,0,0,.55); box-shadow:0 0 0 8px rgba(255,255,255,.3);
+}
+.tour{position:fixed; inset:0; z-index:80; overflow:hidden;}
+.tour-hole{position:absolute; border-radius:16px; border:3px solid #ffd21a; box-shadow:0 0 0 200vmax rgba(3,8,16,.78); transition:all .3s ease;}
+.tour-hole.tap{cursor:pointer; animation:tourPulse 1.1s ease-in-out infinite;}
+@keyframes tourPulse{50%{border-color:#fff; transform:scale(1.05);}}
+.tour-say{
+  position:absolute; inset-inline:16px; max-width:400px; margin-inline:auto; padding:14px; border-radius:18px; background:#fff; color:#14202b;
+  display:grid; grid-template-columns:auto 1fr; gap:10px 12px; align-items:center;
+}
+.tour-say p{margin:0; font-size:16px; line-height:1.4; font-weight:600;}
+.tour-say button{
+  grid-column:1/-1; min-height:46px; border:0; border-radius:12px; cursor:pointer; font:900 17px Rubik,Arial,sans-serif; color:#143300;
+  background:linear-gradient(#b8f04a,#6fc41c); box-shadow:inset 0 2px 0 rgba(255,255,255,.55),0 3px 0 #3d7a08;
+}
+.tour-say button.quiet{background:none; box-shadow:none; color:#4a5a68; font-weight:700;}
+@media (prefers-reduced-motion:reduce){.tour-hole{transition:none; animation:none !important;}}
+
 /* ===== Aim minigame ===== */
 #aim-canvas, #corner-canvas, #training-swipe{
   display:block; width:100%; max-width:320px; height:auto; margin:0 auto;

@@ -646,13 +646,15 @@ document.addEventListener("DOMContentLoaded", ()=>{
     onContinue(){
       Career.load();
       goDashboard();
+      Tutorial.resume();
     },
   });
 
   $("#btn-start-career").addEventListener("click", ()=>{
     const name = $("#input-name").value.trim();
     Career.newGame(name, createState.position, createState.clubId, createState.look);
-    goDashboard();
+    Tutorial._mark("practice");
+    Tutorial.start();
   });
 
   $("#btn-train").addEventListener("click", startTrainingFlow);
