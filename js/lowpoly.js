@@ -4,7 +4,8 @@
 // setting window.LowPolyPlayers once everything has loaded. Until then, or on a device
 // without WebGL, js/pitch.js keeps drawing the comic players.
 import * as THREE from "./vendor/three.module.min.js";
-import { JOINTS, SOLE, makeSkeleton, applyPose } from "./lowpoly-pose.js";
+import { ink, inkMaterial, smooth } from "./ink.js";
+import { JOINTS, makeSkeleton, applyPose, ground } from "./lowpoly-pose.js";
 
 const TALL = 1.87;            // metres from the grass to the top of the head
 const HALF = 1.6;             // half the height of the frame a player is rendered in
@@ -14,6 +15,8 @@ const TAU = Math.PI*2;
 
 const MATTE = 1, GLOSS = 2, METAL = 3;
 const KIND = { shirtPrint:0, boot:GLOSS, iris:GLOSS, pupil:GLOSS, lens:GLOSS, gem:METAL, chain:METAL };
+
+const FACE = new Set(["brow", "eye", "iris", "pupil", "glint", "lip", "teeth", "lace", "stud", "captainMark", "shaved"]);   // drawn on the skin, no outline of their own
 
 const hash = s=>{ let h = 7; for(let i=0;i<s.length;i++) h = (h*31+s.charCodeAt(i))|0; return Math.abs(h); };
 const mixHex = (a, b, k)=> "#"+new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
@@ -34,34 +37,21 @@ class Recent{
 async function start(){
   const buf = await fetch(new URL("../models/players.bin", import.meta.url)).then(r=>{ if(!r.ok) throw new Error("players.bin "+r.status); return r.arrayBuffer(); });
   const headLen = new DataView(buf).getUint32(0, true), model = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, headLen))), at = 4+headLen, N = model.tris;
-  const POS = new Int16Array(buf, at+model.layout.pos, N*9), JOINT = new Uint8Array(buf, at+model.layout.joint, N), SLOT = new Uint8Array(buf, at+model.layout.slot, N), TONE = new Int8Array(buf, at+model.layout.tone, N);
+  const POS = new Int16Array(buf, at+model.layout.pos, N*9), JOINT = new Uint8Array(buf, at+model.layout.joint, N), SLOT = new Uint8Array(buf, at+model.layout.slot, N);
   const AO = (name, n)=> new Uint8Array(buf, at+model.ao[name], n*3);
 
   const canvas = document.createElement("canvas");
   const gl = new THREE.WebGLRenderer({ canvas, alpha:true, antialias:true });
   gl.setPixelRatio(1);
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
-  gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1.06;
+  gl.toneMapping = THREE.NoToneMapping;
 
-  // ---------- light: sun, a cool light from behind, and soft sky and grass all around ----------
+  // ---------- light: sun, and flat ink shading (js/ink.js) ----------
   const scene = new THREE.Scene();
   const sun = new THREE.DirectionalLight("#ffe9c4", 3.1); sun.position.set(-2.6, 4.4, 3.6); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left:-1.8, right:1.8, top:2.2, bottom:-1.8, near:1, far:12 });
   sun.shadow.radius = 3; sun.shadow.bias = -.0004; sun.shadow.normalBias = .012; scene.add(sun);
-  const back = new THREE.DirectionalLight("#a9dcff", 1.5); back.position.set(3, 2.6, -3.4); scene.add(back);
-  {
-    const s = new THREE.Scene(), g = new THREE.SphereGeometry(10, 32, 24), p = g.attributes.position, c = [], a = new THREE.Color();
-    const top = new THREE.Color("#79bdf0"), mid = new THREE.Color("#fbf3e2"), low = new THREE.Color("#a8ad78");
-    for(let i=0;i<p.count;i++){ const y = p.getY(i)/10; a.copy(mid).lerp(y>0 ? top : low, Math.min(1, Math.abs(y)*1.8)); c.push(a.r, a.g, a.b); }
-    g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
-    s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.BackSide })));
-    const lamp = (x, y, z, w, h, k)=>{ const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color:new THREE.Color(k, k*.95, k*.85), side:THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-    lamp(-5, 5, 5, 4, 4, 5); lamp(6, 3, -5, 2, 5, 3);
-    const pm = new THREE.PMREMGenerator(gl); scene.environment = pm.fromScene(s, .03).texture; scene.environmentIntensity = .66; pm.dispose();
-  }
-  const rim = s=>{ s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>",
-    "float rimK = pow(1.0-saturate(dot(normal, normalize(vViewPosition))), 3.0); totalEmissiveRadiance += vec3(.62,.82,1.0)*rimK*(.10+.22*saturate(normal.y+.35));"); };
-  const material = o=>{ const m = new THREE.MeshStandardMaterial({ vertexColors:true, ...o }); m.onBeforeCompile = rim; return m; };
+  const material = o=> new THREE.MeshStandardMaterial({ vertexColors:true, ...o });
   const matte = material({ roughness:.74 }), gloss = material({ roughness:.26 }), metal = material({ roughness:.24, metalness:.85 });
 
   // ---------- one skeleton poses every player; only the skin over it is swapped ----------
@@ -69,6 +59,8 @@ async function start(){
   const bones = JOINTS.map(q=> J[q[0]]), skeleton = new THREE.Skeleton(bones, bones.map(()=> new THREE.Matrix4()));
   const mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), matte);
   mesh.bind(skeleton, new THREE.Matrix4()); mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; scene.add(mesh);
+  const lineArt = inkMaterial(), edge = new THREE.SkinnedMesh(mesh.geometry, lineArt);
+  edge.bind(skeleton, new THREE.Matrix4()); edge.frustumCulled = false; scene.add(edge);
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 20);
 
   // front of the shirt in the left half, back in the right half
@@ -121,33 +113,31 @@ async function start(){
     if(acc.earring || acc.diamond) wear.push("earring");
     if(acc.wristbands && !glove) wear.push("wristbands");
 
-    // faces sorted by material, each one flat-shaded in its own slightly different tone
+    // faces sorted by material, in flat colour, a step darker where they are tucked away
     const lists = [[], [], [], []]; let total = 0;
     for(const name of wear){
       const [from, n] = model.index[name]; if(!n) continue;
       const ao = AO(name==="base" ? "base_"+style : name, n); total += n;
       for(let i=0;i<n;i++) lists[KIND[model.slots[SLOT[from+i]]] ?? MATTE].push([from+i, ao, i]);
     }
-    const P = new Float32Array(total*9), Nn = new Float32Array(total*9), K = new Float32Array(total*9), U = new Float32Array(total*6), B = new Uint8Array(total*12), W = new Float32Array(total*12);
+    const P = new Float32Array(total*9), K = new Float32Array(total*9), U = new Float32Array(total*6), B = new Uint8Array(total*12), W = new Float32Array(total*12);
     const colors = model.slots.map(s=>{ const c = new THREE.Color(C[s] || "#ff00ff"); return [c.r, c.g, c.b]; }), geo = new THREE.BufferGeometry();
-    let v = 0;
+    let v = 0; const flat = [];
     lists.forEach((list, kind)=>{
       if(list.length) geo.addGroup(v, list.length*3, kind);
       for(const [f, ao, i] of list){
         const p = f*9, q = k=> POS[p+k]/20000;
-        const ax = q(0), ay = q(1), az = q(2), ux = q(3)-ax, uy = q(4)-ay, uz = q(5)-az, wx = q(6)-ax, wy = q(7)-ay, wz = q(8)-az;
-        let nx = uy*wz-uz*wy, ny = uz*wx-ux*wz, nz = ux*wy-uy*wx; const L = Math.hypot(nx, ny, nz) || 1; nx /= L; ny /= L; nz /= L;
-        const c = colors[SLOT[f]], tone = 1+TONE[f]/500, behind = q(2)+q(5)+q(8) < .012;
+        const c = colors[SLOT[f]], deep = ao[i*3]+ao[i*3+1]+ao[i*3+2] < 300 ? .74 : 1, behind = q(2)+q(5)+q(8) < .012; flat.push(FACE.has(model.slots[SLOT[f]]));
         for(let k=0;k<3;k++, v++){
-          const x = q(k*3), y = q(k*3+1), z = q(k*3+2), a = ao[i*3+k]/255;
-          P.set([x, y, z], v*3); Nn.set([nx, ny, nz], v*3);
-          K.set([c[0]*tone*(.30+.70*a), c[1]*tone*(.22+.78*a), c[2]*tone*(.24+.76*a)], v*3);
+          const x = q(k*3), y = q(k*3+1), z = q(k*3+2);
+          P.set([x, y, z], v*3); 
+          K.set([c[0]*deep, c[1]*deep, c[2]*deep], v*3);
           if(kind===0) U.set([behind ? .75-x/.922 : .25+x/.922, (y+.06)/.615], v*2);
           B[v*4] = JOINT[f]; W[v*4] = 1;
         }
       }
     });
-    geo.setAttribute("position", new THREE.BufferAttribute(P, 3)); geo.setAttribute("normal", new THREE.BufferAttribute(Nn, 3)); geo.setAttribute("color", new THREE.BufferAttribute(K, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(U, 2));
+    geo.setAttribute("position", new THREE.BufferAttribute(P, 3)); const { N:round, H } = smooth(P, total*3, .45, i=> flat[i]); geo.setAttribute("normal", new THREE.BufferAttribute(round, 3)); geo.setAttribute("aHull", new THREE.BufferAttribute(H, 3)); geo.setAttribute("color", new THREE.BufferAttribute(K, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(U, 2));
     geo.setAttribute("skinIndex", new THREE.BufferAttribute(B, 4)); geo.setAttribute("skinWeight", new THREE.BufferAttribute(W, 4));
     return skins.set(key, { key, geo, kit, num });
   }
@@ -159,14 +149,14 @@ async function start(){
     J.lids.scale.setScalar(blink ? 1 : .0001);
     // stand on whichever boot is lowest, then roll about the hips for a dive
     root.position.set(0, 0, 0); root.quaternion.setFromAxisAngle(Y, yaw); root.updateMatrixWorld(true);
-    const up = SOLE-Math.min(J.footL.getWorldPosition(pv).y, J.footR.getWorldPosition(pv).y)+jump;
+    const up = ground(J, pv)+jump;
     if(lean){
       const mid = .88+Math.abs(lean)*.19, roll = -lean*1.35;
       root.quaternion.premultiply(qa.setFromAxisAngle(Z, roll));
       const arm = .88-up;                       // hips above the skeleton's origin
       root.position.set(Math.sin(roll)*arm, mid-Math.cos(roll)*arm, 0);
     } else root.position.y = up;
-    mesh.geometry = skin.geo;
+    mesh.geometry = edge.geometry = skin.geo;
     mesh.material = [shirtMaterial(skin.kit, skin.num), matte, gloss, metal];
     cam.left = cam.bottom = -half; cam.right = cam.top = half; cam.updateProjectionMatrix();
     cam.position.set(0, midY+Math.sin(elev)*8, Math.cos(elev)*8); cam.lookAt(0, midY, 0);
@@ -174,6 +164,7 @@ async function start(){
     const need = [256, 512, 1024, 2048].find(s=> s>=px) || px;
     if(canvas.height < need) gl.setSize(need, need, false);
     gl.setViewport(0, 0, px, px); gl.setScissor(0, 0, px, px); gl.setScissorTest(true);
+    ink.res.value.set(px, px); ink.px.value = Math.max(1, Math.min(6, px/150*(HALF/half > 2 ? 1.5 : 1)));
     gl.render(scene, cam);
     return [canvas, 0, canvas.height-px, px, px];
   }
@@ -191,12 +182,9 @@ async function start(){
     kit = SoccerKit.normKit(kit); look = look || {}; o = o || {}; t = Number.isFinite(t) ? t : 0;
     const seed = o.seed != null ? o.seed : (o.x||0)*3.1+(o.y||0)*1.7, elev = o.elev != null ? o.elev : .14;
     let pose = o.pose || "idle", ph;
-    if(pose==="kick"){
-      ph = o.kickProgress != null ? o.kickProgress : o.kickStarted != null ? Math.max(0, (t-o.kickStarted)/.7) : (t%1.4)/1.4;
-      if(ph > 1) pose = "idle";
-    }
-    if(!FRAMES[pose] && pose!=="kick") pose = "idle";
-    if(pose!=="kick") ph = (((t*SPEED[pose]+seed)%TAU)+TAU)%TAU;
+    const move = SoccerKit.moveAt(o, t);
+    if(move) [pose, ph] = move; else if(!FRAMES[pose]) pose = "idle";
+    if(!move) ph = (((t*SPEED[pose]+seed)%TAU)+TAU)%TAU;
     let lean = o.lean || 0;
     let yaw = o.yaw != null ? o.yaw : o.view==="back" ? Math.PI : o.view==="side" ? (o.facing==="left" ? -1.4 : 1.4) : (o.facing==="left" ? -.35 : .35)*(pose==="keeper" ? 0 : 1);
     if(Math.abs(lean) > .04) yaw *= Math.max(0, 1-Math.abs(lean)*1.5);      // a diving keeper opens to the camera
@@ -210,7 +198,7 @@ async function start(){
     if(px > LIVE){
       put(render(skin, Math.min(px, 2048), { pose, ph, yaw, lean, elev, blink: t%3.7 > 3.58 }));
     } else {
-      const q = pose==="kick" ? Math.round(ph*18)/18 : step(ph, FRAMES[pose])%TAU, w = step(yaw, 24), l = Math.round(lean*12)/12, e = Math.round(elev*20)/20;
+      const q = move ? Math.round(ph*24)/24 : step(ph, FRAMES[pose])%TAU, w = step(yaw, 24), l = Math.round(lean*12)/12, e = Math.round(elev*20)/20;
       const id = [skin.key, px, pose, q.toFixed(3), ((w%TAU+TAU)%TAU).toFixed(2), l.toFixed(2), e].join("~"), who = skin.key+"~"+px+"~"+seed.toFixed(1);
       let s = sprites.get(id);
       if(!s){
@@ -250,13 +238,18 @@ async function start(){
     const skin = skinFor(SoccerKit.normKit(kit), look || {}, o), j = makeSkeleton(THREE), list = JOINTS.map(q=> j[q[0]]), group = new THREE.Group();
     const body = new THREE.SkinnedMesh(skin.geo, [shirtMaterial(skin.kit, skin.num), matte, gloss, metal]);
     body.bind(new THREE.Skeleton(list, list.map(()=> new THREE.Matrix4())), new THREE.Matrix4()); body.frustumCulled = false; body.castShadow = body.receiveShadow = true;
-    group.add(j.root, body);
-    const q = new THREE.Quaternion(), v = new THREE.Vector3();
+    const line = new THREE.SkinnedMesh(skin.geo, lineArt); line.bind(body.skeleton, new THREE.Matrix4()); line.frustumCulled = false;
+    group.add(j.root, body, line);
+    const q = new THREE.Quaternion(), v = new THREE.Vector3(), joints = list.filter(b=> b!==j.root && b!==j.lids), shown = joints.map(()=> new THREE.Quaternion()), from = joints.map(()=> new THREE.Quaternion());
+    let was = null, since = 0, seen = 0;
     const pose = ({ x = 0, y = 0, z = 0, pose = "idle", ph = 0, yaw = 0, lean = 0, size = 1 })=>{
       group.position.set(0, 0, 0); group.scale.setScalar(1);
       const jump = applyPose(j, pose, ph, lean); j.lids.scale.setScalar(.0001);
+      // one pose melts into the next instead of snapping to it
+      const now = performance.now(); if(pose!==was || now-seen > 400){ if(was && now-seen < 400){ since = now; joints.forEach((b, i)=> from[i].copy(shown[i])); } else since = -1e4; was = pose; } seen = now;
+      const k = Math.min(1, (now-since)/150), e = k*k*(3-2*k); joints.forEach((b, i)=>{ if(e < 1) b.quaternion.slerpQuaternions(from[i], b.quaternion.clone(), e); shown[i].copy(b.quaternion); });
       j.root.position.set(0, 0, 0); j.root.quaternion.setFromAxisAngle(Y, yaw); group.updateMatrixWorld(true);
-      const up = SOLE-Math.min(j.footL.getWorldPosition(v).y, j.footR.getWorldPosition(v).y)+jump;
+      const up = ground(j, v)+jump;
       if(lean){ const roll = -lean*1.35, arm = .88-up; j.root.quaternion.premultiply(q.setFromAxisAngle(Z, roll)); j.root.position.set(Math.sin(roll)*arm, .88+Math.abs(lean)*.19-Math.cos(roll)*arm, 0); }
       else j.root.position.y = up;
       group.position.set(x, y, z); group.scale.setScalar(size); group.updateMatrixWorld(true);

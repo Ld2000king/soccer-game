@@ -1,0 +1,20 @@
+<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#16123a"><title>Star Striker: דמו</title>
+<meta name="claude:search" content="A playable Hebrew soccer game in a comic ink style. Pick a club, dribble past defenders with swipes, jump over tackles, and swipe to shoot, curl a free kick and take a last-minute penalty. Earn stars and upgrade the striker between matches. Mobile football career moments game, cel-shaded 3D.">
+<!--STYLE--></head>
+<body><div id="stage"><canvas id="c" aria-label="מגרש המשחק"></canvas>
+<svg id="aim" aria-hidden="true"><path id="ghost"/><path id="trail"/></svg><div id="aimt" aria-hidden="true"></div>
+<div id="pops" aria-live="polite"></div><div id="hint"><span></span></div>
+<div class="hud" id="hud" style="visibility:hidden"><button class="plate" id="pause" aria-label="השהיה"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h5v18H5zM14 3h5v18h-5z"/></svg></button>
+<div class="plate board"><span id="ch"></span><b id="sc">0 - 0</b><span id="ca"></span><i id="min">0'</i></div>
+<div class="plate chip"><b id="got">0</b><svg viewBox="0 0 24 24"><path d="M12 2l3 7 7 .6-5.400 4.700L18.300 22 12 17.800 5.700 22l1.700-7.700L2 9.600 9 9z" fill="#ffc233" stroke="#16123a" stroke-width="2.200" stroke-linejoin="round"/></svg></div></div>
+<div id="ticker"><span id="tick"></span></div>
+<button id="turbo" aria-label="טורבו" style="visibility:hidden"><svg viewBox="0 0 24 24"><path d="M14 1L4 14h6l-1 9L20 9h-7z" fill="#ffc233" stroke="#16123a" stroke-width="2.200" stroke-linejoin="round"/></svg></button>
+<div class="screen show" id="menu"><div class="title" dir="ltr"><span class="out">STAR</span><span class="out r">STRIKER</span></div>
+<div class="grid" style="--i:1"><div class="plate sm" id="vs"></div><div class="plate sm" style="flex:none"><span id="rec"></span></div></div><div id="clubs" style="--i:2" role="group" aria-label="בחירת קבוצה"></div>
+<button class="plate cta" id="go" style="--i:3"><span>עולים למגרש!</span><i></i></button></div>
+<div class="screen dim" id="paused"><h1 class="out" style="--i:0">פסק זמן</h1><p style="--i:1;font-weight:700">השופט מסכים, אבל לא יותר מדקה.</p><button class="plate cta" id="resume" style="--i:2"><span>ממשיכים</span><i></i></button><div class="grid" style="--i:3"><button class="plate sm" id="mute"><span>מוזיקה: פועלת</span></button><button class="plate sm" id="mutefx"><span>אפקטים: פועלים</span></button></div><button class="plate sm" id="home" style="--i:4"><span>לתפריט</span></button></div>
+<div class="screen" id="over"><h1 class="out" id="ot" style="--i:0"></h1><div class="final" dir="ltr" style="--i:1"><span id="oc1"></span><b class="out" id="os"></b><span id="oc2"></span></div>
+<div class="grid" style="--i:2"><div class="plate sm"><span>ציון <b id="or"></b></span></div><div class="plate sm"><span>שערים שלך <b id="og"></b></span></div><div class="plate sm"><span><b dir="ltr" id="oe"></b> ★</span></div></div><div class="man" id="om" style="--i:2" hidden><span class="out">שחקן המשחק!</span></div>
+<p class="bank" style="--i:3">משדרגים את השחקן. יש לך <b id="bank"></b> ★</p><div id="ups" style="--i:3"></div>
+<button class="plate cta" id="again" style="--i:4"><span>הבא: <bdi id="nx"></bdi></span></button><button class="plate sm" id="home2" style="--i:5"><span>לתפריט</span></button></div>
+<div id="load">מחממים את הקהל...</div></div><!--SCRIPT--></body></html>

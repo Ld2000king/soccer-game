@@ -16,14 +16,14 @@ const LESSONS = {
   dribble:{ type:"dribble", text:"מגן מולך. החלק ימינה או שמאלה כדי לעבור אותו.",
     done:"השארת אותו מאחור!", again:"הוא קרא אותך. נסה שוב." },
   pass:{ type:"pass", text:"חכה שהיריב יזוז מהדרך, ואז החלק מהכדור אל שחקן פנוי.",
-    done:"מסירה מצוינת!", again:"החלק בדיוק לכיוון של אחד השחקנים שלך.", cut:"היריב עמד בדרך. חכה שיזוז ואז החלק." },
-  defend:{ type:"defend", text:"הם תוקפים! לחץ \"עכשיו!\" כשהפס הלבן בתוך האזור הירוק.",
+    done:"מסירה מצוינת! במשחק אל תתמהמה, הם באים לקחת לך את הכדור.", again:"החלק בדיוק לכיוון של אחד השחקנים שלך.", cut:"היריב עמד בדרך. חכה שיזוז ואז החלק." },
+  defend:{ type:"defend", text:"הם תוקפים! לחץ \"עכשיו!\" כשהפס הזהוב בתוך האזור הירוק.",
     done:"ניקית בזמן!", again:"התזמון ברח. חכה שהפס ייכנס לירוק." },
   save:{ type:"save", focus:{ col:2 }, text:"הוא בועט לצד המסומן. החלק לשם כדי לצלול.",
     done:"הצלה! במשחק תצטרך לנחש לאן הוא בועט.", again:"עוד פעם, החלק לצד המסומן." },
   saveHigh:{ type:"save", focus:{ row:0, col:0 }, text:"עכשיו כדור גבוה. החלק באלכסון למעלה, אל הפינה.",
     done:"איזו צלילה!", again:"עוד פעם, באלכסון למעלה." },
-  claim:{ type:"corner", text:"קרן נגדך. לחץ \"עכשיו!\" כשהפס הלבן בתוך האזור הירוק.",
+  claim:{ type:"corner", text:"קרן נגדך. לחץ \"עכשיו!\" כשהפס הזהוב בתוך האזור הירוק.",
     done:"תפסת בביטחון!", again:"התזמון ברח. חכה שהפס ייכנס לירוק." },
 };
 const LESSON_PLAN = {
@@ -114,7 +114,7 @@ const Tutorial = Object.assign(Object.create(MatchController), {
       game._defenderPick = (lane)=> lane==="L" ? "R" : "L";
       game._brushChance = ()=> 1;
     } else if(game instanceof PassSwipe){
-      game.cut = 0.75; game.pace = 1.1;
+      game.cut = 0.75; game.pace = 1.1; game.patience = Infinity; game.hold = 4;   // they press, but nobody tackles you here
     } else if(game instanceof TimingBar){
       game.setZone(36, 58); game.speed = 0.8;
     }
@@ -218,7 +218,7 @@ const Tutorial = Object.assign(Object.create(MatchController), {
   tour(){
     this._drawCoach();
     let i = 0;
-    const el = $("#tour"), hole = $("#tour-hole"), say = $("#tour-say"), next = $("#tour-next");
+    const el = $("#tour"), hole = $("#tour-hole"), say = $("#tour-say"), next = $("#tour-next"), dash = $("#screen-dashboard");
     const place = ()=>{
       const r = $(TOUR[i].at).getBoundingClientRect(), pad = 6;
       Object.assign(hole.style, { left:r.left-pad+"px", top:r.top-pad+"px", width:r.width+pad*2+"px", height:r.height+pad*2+"px" });
@@ -234,10 +234,11 @@ const Tutorial = Object.assign(Object.create(MatchController), {
       $(s.at).scrollIntoView({ block:"nearest" });
       place(); next.focus({ preventScroll:true });
     };
-    const end = ()=>{ el.classList.add("hidden"); removeEventListener("resize", place); this._mark(null); };
+    const end = ()=>{ el.classList.add("hidden"); removeEventListener("resize", place); dash.removeEventListener("animationend", place); this._mark(null); };
     next.onclick = ()=>{ if(TOUR[i].last) end(); else { i++; show(); } };
     hole.onclick = ()=>{ if(TOUR[i].last){ end(); $(TOUR[i].at).click(); } };
     addEventListener("resize", place);
+    dash.addEventListener("animationend", place);     // the screen slides in: measure again once it has settled
     el.classList.remove("hidden");
     show();
   },

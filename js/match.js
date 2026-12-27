@@ -235,7 +235,8 @@ const MatchController = {
 
       // the free kick's wall is the defending side's: theirs when you shoot, yours when you keep
       const wall = ev.type==="freekick", wallKit = mode==="shoot" ? kits.theirs : kits.mine;
-      const aim = new AimShootout($("#aim-canvas"), $("#aim-hint"), mode, {attackerSkill, keeperSkill, keeperKit, keeperLook: mode==="save" ? Career.playerLook() : null, wall, wallKit});
+      const kicker = mode==="shoot" ? { kit:kits.mine, look:Career.playerLook(), num:10 } : { kit:kits.theirs, look:{ skin:"#c0864f", hair:"#1e1611", style:"short" }, num:9 };
+      const aim = new AimShootout($("#aim-canvas"), $("#aim-hint"), mode, {attackerSkill, keeperSkill, keeperKit, keeperLook: mode==="save" ? Career.playerLook() : null, wall, wallKit, kicker});
       this._play(aim, (score, detail)=>{
         aim.stop();
         this._finishKeyMoment(ev.type, score, detail);
@@ -366,7 +367,9 @@ const MatchController = {
         this._goalScored(heroSide, p.position==="GK");
         p.reputation += 1;
       } else {
-        this._logEvent(detail && detail.result==="cut"
+        this._logEvent(detail && detail.result==="tackled"
+          ? `${ctx.minute}' — ${p.name} התמהמה עם הכדור ואיבד אותו בתיקול.`
+          : detail && detail.result==="cut"
           ? `${ctx.minute}' — המסירה של ${p.name} נחטפה בדרך.`
           : `${ctx.minute}' — המסירה של ${p.name} לא הגיעה ליעדה.`);
       }

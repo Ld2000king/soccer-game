@@ -307,13 +307,21 @@ const SituationView = {
     const sit = this.sit;
     if(sit.caption) sit.captionAppear = Math.min(1, (now - this._capT)/380);
     const cam = sit.camera;
-    if(this._lift != null) cam.screenY += (this._lift - cam.screenY)*0.1;
-    if(this.follow){
+    // eased by the clock, so it moves the same on slow and fast screens
+    const dt = Math.min(0.2, Math.max(0, now - (this._camT || now))/1000), glide = (rate)=> 1 - Math.exp(-rate*dt);
+    this._camT = now;
+    if(this._lift != null) cam.screenY += (this._lift - cam.screenY)*glide(6.3);
+    if(this.focus){
+      // close in on the kicker for the strike
+      cam.x += (this.focus.x - cam.x)*glide(9); cam.y += (this.focus.y - cam.y)*glide(9);
+      cam.zoom += (Math.max(this.baseCam.zoom, 17) - cam.zoom)*glide(9);
+    } else if(this.follow){
+      cam.zoom += (this.baseCam.zoom - cam.zoom)*glide(5);
       // ease after the ball, but only part of the way and never more than a
       // few metres, so the goal stays in frame and the stands don't take over
       const lim = (d)=> Math.max(-5, Math.min(5, d*0.35));
-      cam.x += (this.baseCam.x + lim(sit.ball.x - this.baseBall.x) - cam.x)*0.08;
-      cam.y += (this.baseCam.y + lim(sit.ball.y - this.baseBall.y) - cam.y)*0.08;
+      cam.x += (this.baseCam.x + lim(sit.ball.x - this.baseBall.x) - cam.x)*glide(5);
+      cam.y += (this.baseCam.y + lim(sit.ball.y - this.baseBall.y) - cam.y)*glide(5);
     }
     if(sit.netRipple.top > 0.01) sit.netRipple.top *= 0.965; else sit.netRipple.top = 0;
     this.tweens = this.tweens.filter(tw=>{
@@ -344,10 +352,41 @@ const SituationView = {
     if(!player) return;
     if(target) player.lookAt = { x:target.x, y:target.y };
     if(player.role === "gk") return;
+    // a kicker who is out of the picture, or tiny in it, gets the camera for his strike
+    const c = this.canvas, cam = this.sit.camera, q = SoccerKit.makeCamera(c.clientWidth, c.clientHeight, cam).proj(player.x, player.y);
+    if(cam.zoom < 12 || q.x < c.clientWidth*.1 || q.x > c.clientWidth*.9 || q.y < c.clientHeight*.34 || q.y > c.clientHeight*.9){
+      const o = this.sit.ball, to = target || { x:34, y:0 }, L = Math.hypot(to.x - o.x, to.y - o.y) || 1, k = Math.min(4.5, L*.4)/L;
+      this.focus = { x:o.x + (to.x - o.x)*k, y:o.y + (to.y - o.y)*k };
+      await this.wait(420);
+    }
+    // step in to where the boot will meet the ball; run there first if it is far
+    const K = SoccerKit.KICK, at = SoccerKit.stance(this.sit.ball, target || { x:34, y:0 });
+    const far = Math.hypot(at.x - player.x, at.y - player.y), steady = k=> k;
+    if(far > 1.8){
+      const k = (far - 1.1)/far;
+      player.pose = "run";
+      await this.tween(player, { x: player.x + (at.x - player.x)*k, y: player.y + (at.y - player.y)*k }, Math.min(600, (far - 1.1)*130), { ease:steady });
+    }
     player.pose = "kick";
     player.kickStarted = (performance.now() - this.t0)/1000;
+    this.tween(player, at, K.time*K.hit*700);
     // Release the ball when the animated boot reaches the contact pose.
-    await this.wait(322);
+    await this.wait(K.time*K.hit*1000);
+    this.focus = null;
+  },
+  // a one-off move (slide, trip, header) played through once in dur ms
+  async act(player, pose, dur, lookAt){
+    if(lookAt) player.lookAt = { x:lookAt.x, y:lookAt.y };
+    player.act = 0; player.pose = pose;
+    await this.tween(player, { act:1 }, dur, { ease:k=> k });
+    if(player.pose === pose){ player.pose = "idle"; player.lookAt = null; }
+  },
+  // A sliding tackle that arrives boots first. Resolves when the boots get to `to`.
+  slide(player, to, dur = 960){
+    const dx = to.x - player.x, dy = to.y - player.y, L = Math.hypot(dx, dy) || 1, k = Math.max(.25, (L - 1.05)/L);
+    this.act(player, "slide", dur, { x: player.x + dx/L*30, y: player.y + dy/L*30 });
+    this.tween(player, { x: player.x + dx*k, y: player.y + dy*k }, dur*.62, { ease:q=> 1-Math.pow(1-q, 1.8) });
+    return this.wait(dur*.42);
   },
 
   shake(){
@@ -372,7 +411,7 @@ const SituationView = {
     if(!sit) return;
     sit.markers = sit.markers.filter(mk=> mk.type==="control");
     for(const pl of sit.players) pl.call = false;
-    this.follow = true;
+    this.follow = true; this.focus = null;
     this.caption(null);
     const b = sit.ball, hero = sit.hero;
     const side = (sgn)=> 34 + sgn*(1.6 + Math.random()*1.6); // a spot inside the goal mouth
@@ -408,8 +447,8 @@ const SituationView = {
     };
     const runUp = async ()=>{
       const shooter = gkRole ? sit.attacker : hero;
-      if(kind==="penalty"){ shooter.pose = "run"; await this.tween(shooter, { y: b.y + 1.4 }, 520); }
-      else if(kind==="freekick"){ shooter.pose = "run"; await this.tween(shooter, { x: b.x - sit.ux*0.7, y: b.y + 0.9 }, 380); }
+      if(kind==="penalty"){ shooter.pose = "run"; await this.tween(shooter, { y: b.y + 1.7 }, 520, { ease:k=> k }); }
+      else if(kind==="freekick"){ shooter.pose = "run"; await this.tween(shooter, { x: b.x - sit.ux*1.1, y: b.y + 1.5 }, 380, { ease:k=> k }); }
     };
 
     if(type==="shoot"){
@@ -437,9 +476,14 @@ const SituationView = {
       }
     } else if(type==="pass"){
       const m = (detail && detail.mate) || sit.mate;   // whoever you swiped to
-      await this.kick(hero, (detail && detail.to) || m);
+      const tackled = detail && detail.result==="tackled";
+      for(const pl of sit.players) pl.guard = false;
+      for(const c of (detail && detail.coast) || []) this.tween(c.foe, { x:c.x, y:c.y }, 700);
+      if(!tackled) await this.kick(hero, (detail && detail.to) || m);
       if(success){
-        await this.tween(b, { x: m.x, y: m.y - 0.8, z: sit.keeper ? 1.6 : 0 }, 720, { arc: sit.keeper ? 3.2 : 2.2 });
+        // a cross is met in the air: he leaps and heads it as it arrives
+        if(sit.keeper) this.wait(340).then(()=> this.act(m, "header", 760, { x:34, y:0 }));
+        await this.tween(b, { x: m.x, y: m.y - (sit.keeper ? 0.5 : 0.8), z: sit.keeper ? 2.7 : 0 }, 720, { arc: sit.keeper ? 3.2 : 2.2 });
         if(sit.keeper){
           const gx = side(sgn);
           this.tween(sit.keeper, { x: 34 - sgn*1.6, lean: -sgn*0.85 }, 380);
@@ -451,6 +495,16 @@ const SituationView = {
           m.pose = "idle";
           this.caption("מסירה מושלמת!");
         }
+      } else if(tackled){
+        // you waited too long: he slides in, the ball runs loose and you go over him
+        const d = detail.cutter, dx = b.x - d.x, dy = b.y - d.y, L = Math.hypot(dx, dy) || 1;
+        this.focus = { x: b.x - dx/L*2, y: b.y - dy/L*2 };
+        await this.slide(d, { x: b.x, y: b.y }, 1000);
+        for(const mk of sit.markers) if(mk.type==="control") mk.type = "danger";
+        this.act(hero, "trip", 1000, { x: hero.x - dx/L*30, y: hero.y - dy/L*30 });
+        this.tween(hero, { x: hero.x - dy/L*1.3, y: hero.y + dx/L*1.3 }, 700);   // off to the side of him
+        await this.tween(b, { x: Math.min(66, Math.max(2, b.x + dx/L*2.4)), y: Math.max(1, b.y + dy/L*2.4 + 1), z: 0 }, 760);
+        this.caption("לקחו לך את הכדור!");
       } else if(detail && detail.result==="miss"){
         await this.tween(b, { ...detail.to, z: 0 }, 760, { arc: 1.4 });
         this.caption("המסירה לא מדויקת!");
@@ -476,23 +530,31 @@ const SituationView = {
       const dx = hero.x + off[defLane];       // where he lunges
       if(success){
         hero.marker = false;
-        this.tween(d, { x: dx, y: d.y + 1.2, lean: defLane==="L" ? -0.8 : defLane==="R" ? 0.8 : 0 }, 450);
-        this.tween(hero, { x: hx, y: d.y - 6 }, 760);
-        await this.tween(b, { x: hx + 0.5, y: d.y - 6.9 }, 760);
+        // he goes to ground in the wrong lane while you cut past him and away
+        const past = d.y, run = { ease:k=> k };
+        hero.pose = "run";
+        this.slide(d, { x: dx, y: d.y + 1.4 }, 1050);
+        this.tween(b, { x: hx + 0.5, y: past + 0.6 }, 430, run);
+        await this.tween(hero, { x: hx, y: past + 1.5 }, 430, run);
+        this.tween(b, { x: hx + 0.5, y: past - 6.9 }, 720);
+        await this.tween(hero, { x: hx, y: past - 6 }, 760);
+        hero.pose = "idle";
         this.caption("עבר אותו!");
       } else {
         // he is in the lane you ran into (a lost duel always reports that lane), and takes it off you
-        const meet = dx;
-        this.tween(hero, { x: hx, y: hero.y - 2 }, 420);
-        this.tween(b, { x: hx + 0.5, y: hero.y - 2.9 }, 420);   // the ball goes with you
-        this.tween(d, { x: meet, y: b.y - 2.2 }, 380);
-        await this.wait(380);
-        d.pose = "run";
+        const meet = dx, lost = { x: hx + 0.5, y: hero.y - 2.9 };
+        hero.pose = "run";
+        this.tween(hero, { x: hx, y: hero.y - 1.9 }, 420, { ease:k=> k });
+        this.tween(b, lost, 420, { ease:k=> k });               // the ball goes with you
+        await this.slide(d, lost, 1000);
+        // boots on the ball: it squirts loose, you go over his legs, he is up again first
+        this.act(hero, "trip", 1000, { x: hero.x, y: hero.y - 30 });
+        await this.tween(b, { x: lost.x + 0.7, y: lost.y + 1.6 }, 560);
+        d.pose = "run"; d.lookAt = null;
         // his ball now: the ring turns red, he runs off with it in front of him and you chase
         for(const mk of sit.markers) if(mk.type==="control") mk.type = "danger";
         const away = b.y + 5.5;
         this.tween(d, { x: meet + 1.5, y: away - 1.1 }, 800);
-        this.tween(hero, { y: away - 4 }, 1000);
         await this.tween(b, { x: meet + 1.5, y: away }, 800);
         hero.pose = "idle";
         this.caption("איבדת את הכדור!");
@@ -500,13 +562,16 @@ const SituationView = {
     } else if(type==="defend"){
       const a = sit.attacker;
       if(success){
-        await this.tween(hero, { x: b.x - 0.6, y: b.y + 0.3 }, 460);
-        a.pose = "idle";
+        await this.slide(hero, { x: b.x, y: b.y }, 1000);
+        this.act(a, "trip", 950, { x: a.x, y: 0 });
         await this.tween(b, { x: b.x + (b.x < 34 ? -18 : 18), y: b.y + 12, z: 0 }, 820, { arc: 4 });
         this.caption("התערבות מושלמת!");
       } else {
-        this.tween(hero, { x: b.x - 2, y: b.y + 1 }, 520);
+        // you slide in, a moment late: the shot is already away
         const gx = side(sgn);
+        const shot = this.kick(a, { x: gx, y: 0 });
+        this.slide(hero, { x: b.x - 2.4, y: b.y - 0.4 }, 1100);
+        await shot;
         this.tween(sit.keeper, { x: 34 - sgn*1.8, lean: -sgn*0.9 }, 560);
         await this.tween(b, inNet(gx), 620, { arc: 1.2 });
         this._goal(sit.them);
@@ -524,11 +589,14 @@ const SituationView = {
         const z = sit.cornerTargets[(detail && detail.zone) || "M"];
         const result = detail ? detail.result : (success ? "goal" : "cleared");
         await this.kick(hero, z);
-        await this.tween(b, { x:z.x, y:z.y, z:1.9 }, 900, { arc: 4.5 });
+        // whoever gets to it arrives with the ball and is in the air when it comes
+        const jumper = result==="cleared" ? near(foes, z.x, z.y) : near(mates, z.x, z.y);
+        this.tween(jumper, { x:z.x, y:z.y + (result==="cleared" ? -0.5 : 0.6) }, 800);
+        this.wait(520).then(()=> this.act(jumper, "header", 760, result==="cleared" ? clearTo : { x:34, y:0 }));
+        await this.tween(b, { x:z.x, y:z.y, z:2.7 }, 900, { arc: 4.5 });
         hero.pose = "idle"; hero.marker = false;
         if(result==="goal"){
-          const h = near(mates, z.x, z.y);
-          this.tween(h, { x:z.x, y:z.y + 0.6 }, 250);
+          const h = jumper;
           const gx = 34 + (Math.random()<0.5 ? -1 : 1)*(1.2 + Math.random()*1.5);
           this.tween(sit.keeper, { x: 34 - (gx - 34), lean: leanFor(34 - (gx - 34)) }, 420);
           await this.tween(b, inNet(gx, 0.9), 380, { arc: 0.4 });
@@ -543,8 +611,6 @@ const SituationView = {
           await this.tween(b, { x: 34 + (z.x >= 34 ? 1 : -1)*6.6, y: -1.4, z: 3.4 }, 460, { arc: 0.6 });
           this.caption("הנגיחה יצאה החוצה");
         } else {
-          const d = near(foes, z.x, z.y);
-          this.tween(d, { x:z.x, y:z.y + 0.5 }, 250);
           await this.tween(b, { x:clearTo.x, y:clearTo.y, z:0 }, 800, { arc: 5 });
           this.caption("ההגנה מנקה!");
         }
@@ -552,7 +618,12 @@ const SituationView = {
         // theirs: it lands on you (or in front of your keeper) and the timing decides
         const land = gkRole ? { x: 34 + (Math.random()<0.5 ? -1 : 1)*0.8, y: 5.4 } : { x: hero.x, y: hero.y - 0.4 };
         await this.kick(sit.taker, land);
-        await this.tween(b, { x:land.x, y:land.y, z:1.9 }, 900, { arc: 4.5 });
+        const jumper = success ? (gkRole ? null : hero) : near(foes, land.x, land.y);
+        if(jumper){
+          this.tween(jumper, { x:land.x, y:land.y + (success ? 0.4 : 0.6) }, 800);
+          this.wait(520).then(()=> this.act(jumper, "header", 760, success ? clearTo : { x:34, y:0 }));
+        }
+        await this.tween(b, { x:land.x, y:land.y, z: jumper ? 2.7 : 1.9 }, 900, { arc: 4.5 });
         sit.taker.pose = "idle";
         if(success){
           hero.marker = false;
@@ -561,13 +632,11 @@ const SituationView = {
             await this.tween(b, { x:hero.x, y:hero.y + 1.0, z:1.2 }, 300);
             this.caption("תפסת את הכדור!");
           } else {
-            this.tween(hero, { x:land.x, y:land.y + 0.5 }, 200);
             await this.tween(b, { x:clearTo.x, y:clearTo.y, z:0 }, 800, { arc: 5 });
             this.caption("ניקית את הקרן!");
           }
         } else {
-          const a = near(foes, land.x, land.y);
-          this.tween(a, { x:land.x, y:land.y + 0.5 }, 250);
+          const a = jumper;
           const gx = 34 + (Math.random()<0.5 ? -1 : 1)*(1.2 + Math.random()*1.5);
           const keeper = gkRole ? hero : sit.keeper;
           this.tween(keeper, { x: 34 - (gx - 34), lean: leanFor(34 - (gx - 34)) }, 420);

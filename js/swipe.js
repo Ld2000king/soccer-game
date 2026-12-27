@@ -67,8 +67,8 @@ function drawSwipeArrow(ctx, from, to, color){
   ctx.beginPath();
   ctx.moveTo(8, -1.5); ctx.lineTo(body, -4.5); ctx.lineTo(body, -11); ctx.lineTo(len, 0);
   ctx.lineTo(body, 11); ctx.lineTo(body, 4.5); ctx.lineTo(8, 1.5); ctx.closePath();
-  ctx.lineJoin = "round"; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.stroke();
-  ctx.fillStyle = color || "#ffe13a"; ctx.fill();
+  ctx.lineJoin = "round"; ctx.lineWidth = 6; ctx.strokeStyle = "#141624"; ctx.stroke();
+  ctx.fillStyle = color || "#d9a441"; ctx.fill();
   ctx.restore();
 }
 
@@ -83,7 +83,7 @@ function drawSwipeGhost(ctx, from, to, t){
   g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(255,255,255,.75)");
   ctx.strokeStyle = g; ctx.lineWidth = 9; ctx.lineCap = "round";
   ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(x, y); ctx.stroke();
-  ctx.fillStyle = "#fff"; ctx.strokeStyle = "rgba(0,0,0,.5)"; ctx.lineWidth = 2;
+  ctx.fillStyle = "#fff"; ctx.strokeStyle = "#141624"; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI*2); ctx.fill(); ctx.stroke();
   ctx.restore();
 }
@@ -117,7 +117,7 @@ class SwipePad{
     if(window.Arena3D && Arena3D.drawPad(ctx, W, H, px, this.shot && { ...this.shot, k:Math.min(1, (now-this.shot.t0)/620) }, now/1000)){
       const from = { x:W/2, y:H-26 };
       if(this.shot) return;
-      if(this.vec) drawSwipeArrow(ctx, from, { x:from.x+this.vec.dx, y:from.y+this.vec.dy }, this.vec.dy < -24 ? "#ffe13a" : "#cfd3d6");
+      if(this.vec) drawSwipeArrow(ctx, from, { x:from.x+this.vec.dx, y:from.y+this.vec.dy }, this.vec.dy < -24 ? "#e0b13c" : "#cfd3d6");
       else drawSwipeGhost(ctx, { x:from.x, y:from.y-18 }, { x:from.x, y:26 }, now/1000);
       return;
     }
@@ -129,7 +129,7 @@ class SwipePad{
     if(this.shot){
       const k = Math.min(1, (now-this.shot.t0)/420);
       x += this.shot.dx*k*H*1.3; y += this.shot.dy*k*H*1.3; r -= k*6;
-    } else if(this.vec) drawSwipeArrow(ctx, from, { x:from.x+this.vec.dx, y:from.y+this.vec.dy }, this.vec.dy < -24 ? "#ffe13a" : "#cfd3d6");
+    } else if(this.vec) drawSwipeArrow(ctx, from, { x:from.x+this.vec.dx, y:from.y+this.vec.dy }, this.vec.dy < -24 ? "#e0b13c" : "#cfd3d6");
     ctx.fillStyle = "rgba(0,25,0,.35)";
     ctx.beginPath(); ctx.ellipse(x+5, y+r*0.8, r*1.05, r*0.4, 0, 0, Math.PI*2); ctx.fill();
     SoccerKit.drawBallIcon(ctx, x, y, r, this.shot ? now/60 : 0);

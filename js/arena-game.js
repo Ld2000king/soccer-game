@@ -4,6 +4,7 @@
 // window.Arena3D once the players have loaded; every draw function returns false when it
 // can't draw (nothing prepared, or no WebGL) and the caller falls back to its flat drawing.
 import { THREE, STADIUMS, buildArena, makeBall } from "./arena.js";
+import { ink } from "./ink.js";
 import { buildTunnel, buildLocker } from "./arena-entry.js";
 
 const SIZE = 1.42;                      // players are larger than life so they read on a phone
@@ -14,7 +15,7 @@ const SPEED = { run:9, jog:7, celebrate:6, keeper:3, idle:1.8 };
 function start(){
   const canvas = document.createElement("canvas");
   const gl = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:"high-performance" });
-  gl.setPixelRatio(1); gl.toneMapping = THREE.NeutralToneMapping; gl.toneMappingExposure = 1.04;
+  gl.setPixelRatio(1); gl.toneMapping = THREE.NoToneMapping;
   gl.shadowMap.enabled = true; gl.shadowMap.type = THREE.PCFSoftShadowMap;
 
   let builds = 0, world = null, worldKey = "";
@@ -53,7 +54,6 @@ function start(){
   function clear(){
     if(!world) return;
     for(const a of actors.values()) drop(a); actors.clear();
-    world.scene.environment.dispose();
     world.scene.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material && o.material.map) o.material.map.dispose(); if(o.isInstancedMesh) o.dispose(); if(o.isLight && o.shadow) o.shadow.dispose(); });
     world = null; worldKey = "";
   }
@@ -72,16 +72,17 @@ function start(){
 
   // the pose's phase, as in LowPolyPlayers.drawFigure
   function phase(o, t){
-    if(o.pose==="kick"){ const k = o.kickProgress != null ? o.kickProgress : o.kickStarted != null ? Math.max(0, (t-o.kickStarted)/.7) : 1; return k > 1 ? ["idle", 0] : ["kick", k]; }
+    const move = SoccerKit.moveAt(o, t); if(move) return move;
     const pose = SPEED[o.pose] ? o.pose : "idle", seed = o.seed != null ? o.seed : (o.num || 0)*1.7;
-    return [pose, (t*SPEED[pose]+seed)%TAU];
+    if(o.gait != null && (pose==="run" || pose==="jog")) return [pose, o.gait%TAU];
+    return [pose, pose==="idle" ? t*SPEED.idle+seed : (t*SPEED[pose]+seed)%TAU];
   }
 
   // ---------- marks on the grass ----------
   function makeMarks(scene){
     const mat = (c, o)=> new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:o, depthWrite:false, toneMapped:false, fog:false, side:THREE.DoubleSide });
     const flat = g=>{ g.rotateX(-Math.PI/2); return g; }, disc = flat(new THREE.CircleGeometry(1, 40)), outer = flat(new THREE.RingGeometry(.9, 1, 48)), inner = flat(new THREE.RingGeometry(.5, .58, 40)), dash = flat(new THREE.PlaneGeometry(.17, .62)), head = flat(new THREE.CircleGeometry(.62, 3, Math.PI/2));
-    const COL = { control:"#7dff6e", target:"#ffe13a", danger:"#ff5046", pass:"#ffffff", run:"#ffe13a" }, mats = {}, pool = [], g = new THREE.Group(); let n = 0; scene.add(g);
+    const COL = { control:"#a9d17f", target:"#e0b13c", danger:"#ff5046", pass:"#eceae2", run:"#e0b13c" }, mats = {}, pool = [], g = new THREE.Group(); let n = 0; scene.add(g);
     const put = (geo, col, op, x, z, s, ry = 0)=>{ const k = col+op; let m = pool[n]; if(!m){ m = pool[n] = new THREE.Mesh(geo, mat(COL[col], op)); m.renderOrder = 2; g.add(m); } n++; m.visible = true; m.geometry = geo; m.material = mats[k] = mats[k] || mat(COL[col], op); m.position.set(x, .035, z); m.rotation.y = ry; m.scale.setScalar(s); };
     return {
       reset(){ n = 0; for(const m of pool) m.visible = false; },
@@ -101,6 +102,7 @@ function start(){
     // the crowd is never quite still, and jumps after a goal
     if(world){ const joy = Math.max(0, 1-(t-(world.goalAt ?? -9))/3.5); world.fanGroups.forEach((g, i)=>{ g.position.y = Math.abs(Math.sin(t*(2.2+joy*5)+i*1.6))*(.05+joy*.42); }); }
     gl.shadowMap.autoUpdate = !quality.slow || frame%3===0;
+    ink.res.value.set(w, h); ink.px.value = Math.max(1, 2.3*k*Math.min(1, Math.max(.6, H/520)));
     gl.render(scene, cam);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingQuality = "high"; ctx.drawImage(canvas, 0, canvas.height-h, w, h, 0, 0, Math.round(W*dpr), Math.round(H*dpr)); ctx.restore();
   }
@@ -144,6 +146,11 @@ function start(){
     const spot = back-f*eye/(H-6-horizon), k = aim.keeper, lean = aim.phase!=="idle" ? (k.x-W/2)/(W/2)*.95 : 0;
     actor(world, "keeper", SoccerKit.normKit(aim.keeperKit), aim.keeperLook, { num:1, role:"gk" }).pose({ x:(k.x-W/2)/g.m, y:Math.max(0, (g.bottom-k.y-46)/g.m), z:.35, pose:"keeper", ph:(t*3+1)%TAU, yaw:0, lean, size:1.13 });
     if(aim.wall) [-1.5, -.5, .5, 1.5].forEach((n, i)=> actor(world, "wall"+i, SoccerKit.normKit(aim.wallKit), { skin:["#e3a97f", "#c0864f", "#f2caa4", "#8a5530"][i], hair:"#1e1611", style:["short", "buzz", "ponytail", "curly"][i] }, { num:[4, 5, 6, 8][i] }).pose({ x:n*.62, z:2, pose:"idle", ph:(t*1.8+i)%TAU, yaw:0, size:.8 }));
+    if(aim.strike){
+      // he comes in from behind the camera on the left, plants beside the ball and goes through it
+      const { k, side } = aim.strike, s = 1-Math.pow(1-Math.min(1, k/.34), 3), z = .8;
+      actor(world, "kicker", SoccerKit.normKit(aim.kicker.kit), aim.kicker.look, { num:aim.kicker.num }).pose({ x:-.3-side*.1-(1-s)*1.3, z:spot+.42+(1-s)*1.5, pose:"kick", ph:Math.min(1, k), yaw:Math.PI-side*.35, size:z });
+    }
     const fl = aim.flight, e = fl ? fl.e : 0, to = fl ? m(fl.to) : { x:0, y:0 }, zTo = !fl ? 0 : fl.blocked ? 2.5 : fl.saved ? .8 : -.35;      // in the net, or stopped in front of the keeper
     world.ball.visible = true; world.ball.scale.setScalar(.62); rollBall(to.x*e, .17+(Math.max(.17, to.y)-.17)*e+Math.sin(Math.PI*e)*.25, spot+(zTo-spot)*e);
     world.net.scale.z = 1; paint(ctx, W, H, dpr, t, 1.15); world.ball.scale.setScalar(1); return true;
