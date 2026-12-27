@@ -172,7 +172,7 @@ async function start(){
     cam.position.set(0, midY+Math.sin(elev)*8, Math.cos(elev)*8); cam.lookAt(0, midY, 0);
     // the canvas only grows, in steps, so its size rarely changes
     const need = [256, 512, 1024, 2048].find(s=> s>=px) || px;
-    if(canvas.width < need) gl.setSize(need, need, false);
+    if(canvas.height < need) gl.setSize(need, need, false);
     gl.setViewport(0, 0, px, px); gl.setScissor(0, 0, px, px); gl.setScissorTest(true);
     gl.render(scene, cam);
     return [canvas, 0, canvas.height-px, px, px];
